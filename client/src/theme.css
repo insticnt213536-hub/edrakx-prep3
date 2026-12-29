@@ -1,0 +1,100 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap');
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@theme {
+  --text-xs: 12px; --text-xs--line-height: 17px;
+  --text-sm: 14px; --text-sm--line-height: 20px;
+  --text-base: 16px; --text-base--line-height: 25px;
+  --text-lg: 18px; --text-lg--line-height: 28px;
+  --text-xl: 20px; --text-xl--line-height: 30px;
+  --text-2xl: 24px; --text-2xl--line-height: 34px;
+  --text-3xl: 30px; --text-3xl--line-height: 40px;
+  --font-sans: "Cairo", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #eef4ff;
+  --surface: #ffffff;
+  --surface2: #e3edff;
+  --text: #0a1f44;
+  --dim: #54678c;
+  --border: #cfdef7;
+  --accent: #2563eb;
+  --accent2: #06b6d4;
+  --navy: #071633;
+  --on-accent: #ffffff;
+  --good: #15803d;
+  --bad: #dc2626;
+  --radius: 16px;
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface2);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #050d1f;
+  --surface: #0b1b3a;
+  --surface2: #10254d;
+  --text: #eaf2ff;
+  --dim: #9db4d8;
+  --border: #1d3a6e;
+  --accent: #3b82f6;
+  --accent2: #22d3ee;
+  --navy: #03091a;
+  --on-accent: #ffffff;
+  --good: #4ade80;
+  --bad: #f87171;
+}
+
+html { font-family: var(--font-sans); }
+body { background: var(--bg); color: var(--text); }
+
+.hero-grad {
+  background: linear-gradient(135deg, #071633 0%, #0b2a63 45%, #155e9e 80%, #0891b2 100%);
+  color: #fff;
+}
+.btn-grad {
+  background: linear-gradient(135deg, #2563eb, #06b6d4);
+  color: #fff;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.chip {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+input, textarea, select {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  width: 100%;
+  font-family: inherit;
+}
+input:focus, textarea:focus, select:focus {
+  outline: 2px solid var(--accent2);
+  outline-offset: 1px;
+}
+.prose-ai { white-space: pre-wrap; line-height: 1.9; word-break: break-word; }
+@keyframes pulse-soft { 0%,100% { opacity: 1; } 50% { opacity: .45; } }
+.pulse-soft { animation: pulse-soft 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pulse-soft { animation: none; }
+  * { transition: none !important; }
+}
+
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.25rem;
+  }
+}
