@@ -25,6 +25,8 @@ import { ChallengeHome } from "./Challenge";
 import { EcosystemHome } from "./Ecosystem";
 import { AcademyHome, CodeHome } from "./Academy";
 import { Achievements, FocusMode, Notifications, RevisionCenter, SettingsPage } from "./Extra";
+import scienceLab from "./assets/science-lab.webp";
+import arabicCalligraphy from "./assets/arabic-calligraphy.webp";
 
 type Boot = ApiResponse<typeof api, "getBootstrap">;
 
@@ -44,8 +46,17 @@ const NAV: { tab: Route["tab"]; label: string; en: string; icon: string }[] = [
   { tab: "focus", label: "التركيز", en: "Focus", icon: "focus" },
   { tab: "more", label: "المزيد", en: "More", icon: "more" },
 ];
-const MOBILE_NAV = NAV.filter((n) =>
-  ["home", "models", "curriculum", "ai", "ecosystem", "academy", "code", "more"].includes(n.tab));
+/* التنقّل السفلي على شكل التصميم ٢٩: الرئيسية (كبسولة خضراء عند النشاط)،
+   المسارات، زر كتاب خردلي مرتفع في النص (الأكاديمية)، المفضلة، حسابي.
+   النماذج وMa3refa AI وتحدي صديق والمجتمع وكل الأقسام موجودة في
+   الرئيسية والهيدر وصفحة المزيد زي ما هي. */
+const MOBILE_NAV: { route: Route; label: string; en: string; icon: string; center?: boolean }[] = [
+  { route: { tab: "home" }, label: "الرئيسية", en: "Home", icon: "home" },
+  { route: { tab: "curriculum" }, label: "المسارات", en: "Paths", icon: "layers" },
+  { route: { tab: "academy" }, label: "الأكاديمية", en: "Academy", icon: "curriculum", center: true },
+  { route: { tab: "more", section: "bookmarks" }, label: "المفضلة", en: "Favorites", icon: "heart" },
+  { route: { tab: "more" }, label: "حسابي", en: "Account", icon: "user" },
+];
 const DESKTOP_NAV = NAV.filter((n) =>
   ["home", "models", "curriculum", "ai", "exams", "academy", "code", "challenge", "ecosystem", "more"].includes(n.tab));
 
@@ -54,9 +65,11 @@ export function App() {
   const [route, setRoute] = useState<Route>({ tab: "home" });
   const [authOpen, setAuthOpen] = useState(false);
   const [pendingRoute, setPendingRoute] = useState<Route | null>(null);
-  const [theme, setTheme] = useState<"light" | "dark">(
-    () => (localStorage.getItem("edrakx-theme") as "light" | "dark") ??
-      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    const saved = localStorage.getItem("edrakx-theme");
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  });
   const queryClient = useQueryClient();
   const [lang, setLang] = useState<string>(() => localStorage.getItem("edrakx-lang") ?? "ar");
   const [fontScale, setFontScale] = useState<number>(
@@ -73,6 +86,8 @@ export function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("edrakx-theme", theme);
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "dark" ? "#052e2b" : "#fdf6ea");
   }, [theme]);
 
   const setToken = (t: string | null) => {
@@ -106,15 +121,15 @@ export function App() {
   });
 
   return (
-    <Ctx.Provider value={{ token, setToken, nav, route, requireAuth }}>
+    <Ctx.Provider value={{ theme, setTheme, token, setToken, nav, route, requireAuth }}>
       <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
-        <header className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface)]/92 pt-safe backdrop-blur">
+        <header className="app-bar sticky top-0 z-20 pt-safe shadow-[0_10px_30px_-18px_var(--glow-navy)]">
           <div className="mx-auto flex max-w-[1440px] items-center gap-1.5 px-2 py-2.5 sm:gap-2 sm:px-3">
             <button type="button" className="flex shrink-0 items-center gap-2 text-start"
               aria-label="مَعْرِفَة | MA3REFA — الرئيسية" onClick={() => nav({ tab: "home" })}>
-              <span className="btn-grad flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl text-lg font-black sm:h-10 sm:w-10 sm:text-xl" aria-hidden>م</span>
+              <span className="btn-grad relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl text-lg font-black sm:h-10 sm:w-10 sm:text-xl" aria-hidden>م<span className="absolute -top-1 start-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-[var(--amber)] ring-2 ring-[var(--header-bg)]" /></span>
               <span className="leading-tight">
-                <span className="block whitespace-nowrap text-sm font-black sm:text-base">مَعْرِفَة <span className="text-[var(--accent)]" dir="ltr">| MA3REFA</span></span>
+                <span className="block whitespace-nowrap text-sm font-black sm:text-base">مَعْرِفَة <span className="text-[var(--accent-strong)]" dir="ltr">| MA3REFA</span></span>
                 <span className="hidden text-[10px] font-bold tracking-wide text-[var(--dim)] min-[420px]:block" dir="ltr">LEARN SMARTER. ACHIEVE MORE.</span>
               </span>
             </button>
@@ -122,34 +137,39 @@ export function App() {
               {DESKTOP_NAV.map((n) => (
                 <button key={n.tab} type="button" aria-current={route.tab === n.tab ? "page" : undefined}
                   onClick={() => nav({ tab: n.tab } as Route)}
-                  className={`flex shrink-0 items-center gap-1 rounded-full px-2.5 py-2 text-[13px] font-bold ${route.tab === n.tab ? "btn-grad" : "hover:bg-[var(--surface2)]"}`}>
+                  className="nav-link flex shrink-0 items-center gap-1 rounded-full px-2.5 py-2 text-[13px] font-bold">
                   <Icon name={n.icon} size={17} /> {lang === "en" ? n.en : n.label}
                 </button>
               ))}
             </nav>
             <div className="ms-auto flex items-center gap-1.5 sm:gap-2 lg:ms-0">
               <MessagesButton />
-              <button type="button" className="chip hidden h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg min-[480px]:flex sm:h-10 sm:w-10"
+              <button type="button" className="bar-chip hidden h-9 w-9 shrink-0 items-center justify-center text-lg min-[480px]:flex sm:h-10 sm:w-10"
                 aria-label="إشعاراتي"
                 onClick={() => nav({ tab: "more", section: "notifications" })}>
                 <Icon name="bell" size={20} />
               </button>
-              <button type="button" className="chip flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg sm:h-10 sm:w-10"
-                aria-label={theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}
+              <button type="button" className="bar-chip flex h-9 shrink-0 items-center justify-center gap-1.5 px-2.5 text-xs font-black sm:h-10 sm:px-3"
+                aria-label={theme === "dark" ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن"}
+                aria-pressed={theme === "dark"}
+                title={theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-                <Icon name={theme === "dark" ? "sun" : "moon"} size={20} />
+                <span className="text-[var(--accent-strong)]" aria-hidden>
+                  <Icon name={theme === "dark" ? "sun" : "moon"} size={19} />
+                </span>
+                <span className="hidden min-[560px]:inline">{theme === "dark" ? "فاتح" : "داكن"}</span>
               </button>
               {boot.data?.student ? (
-                <button type="button" className="chip flex items-center gap-2 rounded-full px-3 py-2 text-sm font-black"
+                <button type="button" className="bar-chip flex items-center gap-2 px-3 py-2 text-sm font-black"
                   aria-label="ملفي الشخصي"
                   onClick={() => nav({ tab: "more", section: "profile" })}>
                   {boot.data.student.picture ? (
-                    <img src={boot.data.student.picture} alt="" className="h-6 w-6 rounded-full object-cover" referrerPolicy="no-referrer" />
+                    <img src={boot.data.student.picture} alt="" className="avatar-ring h-6 w-6 rounded-full object-cover" referrerPolicy="no-referrer" />
                   ) : (
-                    <span className="text-[var(--accent)]" aria-hidden><Icon name={boot.data.student.avatar} size={20} /></span>
+                    <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={boot.data.student.avatar} size={20} /></span>
                   )}
                   <span className="hidden sm:inline">{boot.data.student.displayName}</span>
-                  <span className="flex items-center gap-1 text-[var(--accent)]"><Icon name="star" size={16} /> {arNum(boot.data.student.xp)}</span>
+                  <span className="flex items-center gap-1 text-[var(--orange-800)]"><Icon name="star" size={16} /> {arNum(boot.data.student.xp)}</span>
                 </button>
               ) : (
                 <button type="button" className="btn-grad shrink-0 whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-black sm:px-4 sm:text-sm"
@@ -161,7 +181,7 @@ export function App() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 lg:pb-12">
+        <main className="mx-auto max-w-6xl px-4 pb-32 pt-4 lg:pb-12">
           {boot.isPending ? <Spinner label="بنجهّز منصتك…" />
             : boot.error || !boot.data ? (
               <Empty icon="alert" title="المنصة مش متاحة دلوقتي" hint={errMsg(boot.error)}
@@ -172,19 +192,34 @@ export function App() {
             )}
         </main>
 
-        <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--border)] bg-[var(--surface)]/95 pb-safe backdrop-blur lg:hidden"
+        <nav className="bottom-bar fixed inset-x-3 bottom-safe-offset-3 z-20 lg:hidden"
           aria-label="التنقل السفلي">
-          <div className="grid grid-cols-8">
-            {MOBILE_NAV.map((n) => (
-              <button key={n.tab} type="button" aria-current={route.tab === n.tab ? "page" : undefined}
-                aria-label={lang === "en" ? n.en : n.label}
-                onClick={() => nav({ tab: n.tab } as Route)}
-                className={`flex flex-col items-center gap-0.5 px-0.5 py-2 text-[10px] font-bold leading-tight ${
-                  route.tab === n.tab ? "text-[var(--accent)]" : "text-[var(--dim)]"}`}>
-                <span aria-hidden><Icon name={n.icon} size={22} /></span>
-                {lang === "en" ? n.en : n.label}
-              </button>
-            ))}
+          <div className="grid grid-cols-5 items-end px-2 pb-2 pt-1.5">
+            {MOBILE_NAV.map((n) => {
+              const active = route.tab === n.route.tab &&
+                (n.route.tab !== "more" || route.tab !== "more" ||
+                  (route.section ?? "") === (n.route.section ?? ""));
+              return n.center ? (
+                <button key={n.label} type="button" aria-current={active ? "page" : undefined}
+                  aria-label="الأكاديمية"
+                  onClick={() => nav(n.route)}
+                  className="flex flex-col items-center gap-0.5 text-[10px] font-black leading-tight text-[var(--accent-strong)]">
+                  <span className={`-mt-9 flex h-16 w-16 items-center justify-center rounded-full border-4 border-[var(--surface)] text-white shadow-[0_14px_26px_-10px_rgba(242,168,29,0.85)] ${active ? "ring-[3px] ring-[var(--accent)]" : ""}`}
+                    style={{ background: "linear-gradient(135deg,#f7b733,#f08c00)" }} aria-hidden>
+                    <Icon name="curriculum" size={32} />
+                  </span>
+                  {lang === "en" ? n.en : n.label}
+                </button>
+              ) : (
+                <button key={n.label} type="button" aria-current={active ? "page" : undefined}
+                  aria-label={lang === "en" ? n.en : n.label}
+                  onClick={() => nav(n.route)}
+                  className="nav-item flex flex-col items-center gap-0.5 rounded-full px-1 py-2 text-[11px] font-black leading-tight">
+                  <span aria-hidden><Icon name={n.icon} size={23} /></span>
+                  {lang === "en" ? n.en : n.label}
+                </button>
+              );
+            })}
           </div>
         </nav>
 
@@ -246,7 +281,7 @@ function MoreMenu({ boot, section, onSettings }: { boot: Boot; section?: string;
   if (section === "challenge") return <ChallengeHome boot={boot} />;
   if (section === "planner") return <Planner boot={boot} />;
   if (section === "ecosystem") return <EcosystemHome />;
-  if (section === "admin") return <Admin />;
+  if (section === "admin" && boot.isOwner) return <Admin />;
   const items: [string, string, string, string][] = [
     ["analytics", "analytics", "تحليلاتي", "مستواك في المواد وشاراتك ولوحة الصدارة"],
     ["mistakes", "mistakes", "دفتر الأخطاء", "كل غلطاتك متجمعة للمراجعة"],
@@ -264,7 +299,7 @@ function MoreMenu({ boot, section, onSettings }: { boot: Boot; section?: string;
     ["notifications", "bell", "إشعاراتي", "مهام وبطاقات وامتحانات قادمة"],
     ["settings", "settings", "الإعدادات", "الخط واللغة والإشعارات والخصوصية"],
   ];
-  items.push(["admin", "admin", "لوحة تحكم الإدارة", "إعلانات ودروس وإحصاءات المنصة — دخول الإدارة بس"]);
+  if (boot.isOwner) items.push(["admin", "admin", "لوحة تحكم الإدارة", "إعلانات ودروس وإحصاءات المنصة"]);
   return (
     <div>
       <h1 className="text-2xl font-black">المزيد</h1>
@@ -273,7 +308,7 @@ function MoreMenu({ boot, section, onSettings }: { boot: Boot; section?: string;
           <button key={id} type="button" className="card flex items-center gap-3 p-4 text-start transition hover:-translate-y-0.5"
             aria-label={title}
             onClick={() => nav({ tab: "more", section: id })}>
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden><Icon name={icon} size={26} /></span>
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden><Icon name={icon} size={26} /></span>
             <span>
               <span className="block font-black">{title}</span>
               <span className="block text-sm text-[var(--dim)]">{hint}</span>
@@ -284,6 +319,101 @@ function MoreMenu({ boot, section, onSettings }: { boot: Boot; section?: string;
       <p className="mt-6 text-center text-xs text-[var(--dim)]">
         مَعْرِفَة | MA3REFA — منصة مجانية لطلاب الصف الثالث الإعدادي في مصر، ٢٠٢٦/٢٠٢٧.
       </p>
+    </div>
+  );
+}
+
+/* كتاب مَعْرِفَة ثلاثي الأبعاد بيلف ٣٦٠° لوحده مكان صورة الهيرو،
+   واسحبه يمين وشمال تلفّه بإيدك — وبيكمّل لف لوحده بعد ما تسيبه. */
+function RotatingBook() {
+  const bookRef = useRef<HTMLDivElement>(null);
+  const spin = useRef({ angle: -24, dragging: false, lastX: 0 });
+
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const tick = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      if (!spin.current.dragging && !reduced) spin.current.angle += dt * 0.036;
+      if (bookRef.current) {
+        bookRef.current.style.transform =
+          `rotateX(-8deg) rotateY(${spin.current.angle}deg)`;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  return (
+    <div
+      role="img"
+      tabIndex={0}
+      aria-label="كتاب مَعْرِفَة بيلف ٣٦٠ درجة — اسحبه يمين وشمال عشان تلفّه بنفسك"
+      className="book-scene absolute inset-y-0 left-0 flex w-[44%] cursor-grab items-center justify-center outline-none active:cursor-grabbing sm:w-[42%]"
+      style={{ touchAction: "pan-y" }}
+      onPointerDown={(e) => {
+        spin.current.dragging = true;
+        spin.current.lastX = e.clientX;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      onPointerMove={(e) => {
+        if (!spin.current.dragging) return;
+        spin.current.angle += (e.clientX - spin.current.lastX) * 0.55;
+        spin.current.lastX = e.clientX;
+      }}
+      onPointerUp={() => { spin.current.dragging = false; }}
+      onPointerCancel={() => { spin.current.dragging = false; }}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowLeft") spin.current.angle -= 30;
+        if (e.key === "ArrowRight") spin.current.angle += 30;
+      }}
+    >
+      <span aria-hidden className="book-sparkle" style={{ top: "14%", insetInlineStart: "12%" }}>
+        <Icon name="star" size={16} />
+      </span>
+      <span aria-hidden className="book-sparkle" style={{ top: "24%", insetInlineEnd: "8%", animationDelay: "0.7s" }}>
+        <Icon name="star" size={12} />
+      </span>
+      <span aria-hidden className="book-sparkle" style={{ bottom: "20%", insetInlineStart: "6%", animationDelay: "1.3s" }}>
+        <Icon name="star" size={13} />
+      </span>
+      <span aria-hidden className="book-shadow" />
+      <div className="book-float" aria-hidden>
+        <div ref={bookRef} className="book3d">
+          {/* الغلاف الأمامي */}
+          <div className="book-face book-front">
+            <span className="book-cover-circle" />
+            <span className="book-cover-frame">
+              <span className="book-cover-badge">ثالثة إعدادي</span>
+              <span className="book-cover-icon"><Icon name="curriculum" size={30} /></span>
+              <span className="book-cover-title">مَعْرِفَة</span>
+              <span className="book-cover-rule" />
+              <span className="book-cover-sub">النماذج الرسمية</span>
+              <span className="book-cover-count">١٤٥ نموذجًا • ٣٠٠٠ سؤال</span>
+            </span>
+          </div>
+          {/* الغلاف الخلفي */}
+          <div className="book-face book-back">
+            <span className="book-cover-circle" />
+            <span className="book-cover-frame">
+              <span className="book-cover-icon"><Icon name="star" size={26} /></span>
+              <span className="book-back-line">افهم</span>
+              <span className="book-back-line">اتدرّب</span>
+              <span className="book-back-line">اختبر</span>
+              <span className="book-back-line">اتفوّق</span>
+              <span className="book-cover-count">MA3REFA</span>
+            </span>
+          </div>
+          {/* الكعب والصفحات والأطراف */}
+          <div className="book-face book-spine"><span>مَعْرِفَة</span></div>
+          <div className="book-face book-pages" />
+          <div className="book-face book-top" />
+          <div className="book-face book-bottom" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -307,53 +437,408 @@ function Home({ boot }: { boot: Boot }) {
 
   return (
     <div>
-      <section className="hero-grad overflow-hidden rounded-3xl px-5 py-7 sm:px-8">
-        <p className="text-sm font-bold opacity-90">
-          {student ? `أهلًا يا ${student.displayName}` : "أهلًا بيك في مَعْرِفَة | MA3REFA"}
-        </p>
-        <h1 className="mt-1 max-w-2xl text-3xl font-black leading-snug sm:text-4xl">
-          افهم — اتدرّب — اختبر — اتفوّق
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-7 opacity-95 sm:text-base">
-          منصة مجانية بالكامل لثالثة إعدادي: النماذج الاسترشادية الرسمية كلها مكتوبة نصيًا
-          ({arNum(boot.totals.models)} نموذجًا و{arNum(boot.totals.questions)} سؤال بالحلول والتصحيح الفوري)،
-          منهج الترم الأول درس درس (والترم الثاني هيتضاف بترتيب كتابه أول ما يصدر رسميًا)، ومدرس ذكاء اصطناعي يشرح ويحل معاك،
-          وأكاديمية مهارات وبرمجة من الصفر — كل الأقسام مجانية بالكامل من غير أي باقات مدفوعة.
-        </p>
-        <p className="mt-2 text-xs font-black tracking-widest opacity-90" dir="ltr">LEARN SMARTER. ACHIEVE MORE.</p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <button type="button" className="flex items-center gap-2 rounded-2xl bg-white px-5 py-3 font-black text-[#0b2a63]"
-            onClick={() => nav({ tab: "models" })}>
-            <Icon name="models" size={20} /> حل النماذج الرسمية
-          </button>
-          <button type="button" className="flex items-center gap-2 rounded-2xl bg-white/18 px-5 py-3 font-black text-white"
-            onClick={() => nav({ tab: "ai" })}>
-            <Icon name="ai" size={20} /> اسأل Ma3refa AI
-          </button>
-          <button type="button" className="flex items-center gap-2 rounded-2xl bg-white/18 px-5 py-3 font-black text-white"
-            onClick={() => nav({ tab: "challenge" })}>
-            <Icon name="challenge" size={20} /> تحدّي صاحبك
-          </button>
-          <button type="button" className="flex items-center gap-2 rounded-2xl bg-white/18 px-5 py-3 font-black text-white"
-            onClick={() => nav({ tab: "code" })}>
-            <Icon name="code" size={20} /> أكاديمية البرمجة
-          </button>
-          <button type="button" className="flex items-center gap-2 rounded-2xl bg-white/18 px-5 py-3 font-black text-white"
-            onClick={() => nav({ tab: "ecosystem" })}>
-            <Icon name="globe" size={20} /> منظومة مَعْرِفَة
-          </button>
-          <button type="button" className="flex items-center gap-2 rounded-2xl bg-white/18 px-5 py-3 font-black text-white"
-            onClick={() => nav({ tab: "focus" })}>
-            <Icon name="focus" size={20} /> وضع التركيز
-          </button>
-          {!student && (
-            <button type="button" className="rounded-2xl bg-cyan-300 px-5 py-3 font-black text-[#06324a]"
-              onClick={() => requireAuth({ tab: "home" })}>
-              اعمل حساب مجاني
+      {/* ── التصميم ٢٩: تحية + بحث + هيرو تحدي + فئات دائرية + أكمل التعلم
+          + دورات مميزة + هدفك اليومي ── */}
+      <section aria-label="تحية" className="flex items-center gap-3 px-1 pt-1">
+        <span className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--amber-soft)] text-[var(--accent-strong)] ring-[3px] ring-[var(--amber)]" aria-hidden>
+          {student?.picture
+            ? <img src={student.picture} alt="" className="h-full w-full rounded-full object-cover" referrerPolicy="no-referrer" />
+            : <Icon name={student?.avatar ?? "gradcap"} size={30} />}
+          <span className="absolute -end-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-[var(--bg)] bg-[var(--amber)]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-[var(--dim)]">
+            {new Date().getHours() < 12 ? "صباح الخير،" : "مساء الخير،"}
+          </p>
+          <h1 className="flex items-center gap-1.5 text-xl font-black leading-snug text-[var(--accent-strong)] sm:text-2xl">
+            {student ? student.displayName : "أهلًا بيك في مَعْرِفَة"}
+            <Icon name="hand" size={20} className="shrink-0 text-[var(--amber)]" />
+          </h1>
+          <p className="text-sm font-semibold text-[var(--dim)]">
+            {student ? "جاهز لمواصلة تعلّمك اليوم؟" : "جاهز نبدأ رحلة التعلم؟"}
+          </p>
+        </div>
+        <button type="button" aria-label="إشعاراتي"
+          onClick={() => nav({ tab: "more", section: "notifications" })}
+          className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--accent-strong)] shadow-[var(--shadow-card)]">
+          <Icon name="bell" size={22} />
+          <span className="absolute end-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-[var(--pink)]" aria-hidden />
+        </button>
+      </section>
+
+      {/* كارتا سلسلة المذاكرة وشهادة الإتمام */}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <button type="button"
+          aria-label={student ? `سلسلة مذاكرة ${student.streak} يوم متتالي — شوف إنجازاتك` : "المنصة مجانية بالكامل — اعمل حساب"}
+          onClick={() => student ? nav({ tab: "more", section: "achievements" }) : requireAuth({ tab: "home" })}
+          className="card flex items-center gap-2.5 !rounded-[1.4rem] p-3 text-start transition hover:-translate-y-0.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white"
+            style={{ background: "var(--flame-grad)" }} aria-hidden>
+            <Icon name={student ? "flame" : "star"} size={22} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-black text-[var(--accent-strong)]">
+              {student ? "سلسلة المذاكرة" : "مجاني بالكامل"}
+            </span>
+            <span className="block truncate text-xs font-bold text-[var(--dim)]">
+              {student ? `${arNum(student.streak)} يوم متتالي` : "من غير أي اشتراك"}
+            </span>
+          </span>
+        </button>
+        <button type="button" aria-label="شهادة إتمام في نهاية كل مسار — افتح الأكاديمية"
+          onClick={() => nav({ tab: "academy" })}
+          className="card flex items-center gap-2.5 !rounded-[1.4rem] p-3 text-start transition hover:-translate-y-0.5">
+          <span className="btn-grad flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-hidden>
+            <Icon name="trophy" size={22} />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-black text-[var(--accent-strong)]">شهادة إتمام</span>
+            <span className="block truncate text-xs font-bold text-[var(--dim)]">في نهاية كل مسار</span>
+          </span>
+        </button>
+      </div>
+
+      {/* شريط البحث بزر فلاتر خردلي */}
+      <button type="button" aria-label="ابحث عن درس أو نموذج أو مهارة"
+        onClick={() => nav({ tab: "more", section: "search" })}
+        className="card mt-4 flex w-full items-center gap-2 !rounded-[1.4rem] p-1.5 text-start">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--accent-strong)]" aria-hidden>
+          <Icon name="search" size={21} />
+        </span>
+        <span className="flex-1 truncate px-1 text-sm font-semibold text-[var(--dim)]">
+          ابحث عن درس أو نموذج أو مهارة…
+        </span>
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-[#5c3a00] shadow-[0_10px_20px_-10px_rgba(242,168,29,0.9)]"
+          style={{ background: "linear-gradient(135deg,#f7b733,#f2a81d)" }} aria-hidden>
+          <Icon name="filter" size={21} />
+        </span>
+      </button>
+
+      {/* هيرو التحدي الأخضر */}
+      <section aria-label="تحدّي النماذج الرسمية"
+        className="hero-grad relative mt-4 overflow-hidden !rounded-[1.75rem]">
+        <span aria-hidden className="absolute inset-0"
+          style={{ background: "radial-gradient(300px 220px at 20% 50%, rgba(255,210,31,0.22), transparent 70%)" }} />
+        <RotatingBook />
+        <span aria-hidden className="absolute start-[38%] top-4 text-[var(--amber)] opacity-90">
+          <Icon name="star" size={26} />
+        </span>
+        <div className="pointer-events-none relative flex min-h-[220px] flex-col justify-center px-5 py-6 sm:min-h-[270px] sm:px-8">
+          <div className="max-w-[68%] sm:max-w-[58%]">
+            <span className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black text-[#5c3a00]"
+              style={{ background: "linear-gradient(135deg,#f7b733,#f2a81d)" }}>
+              تحدي جديد
+            </span>
+            <h2 className="mt-2.5 text-[1.7rem] font-black leading-[1.25] sm:text-4xl">
+              تحدّي <span className="text-[var(--amber)]">النماذج</span>
+            </h2>
+            <p className="mt-2 text-sm font-semibold leading-7 opacity-95">
+              حل نموذجًا رسميًا كل يوم
+              <span className="block">واجمع النقاط لتربح شارة البطل</span>
+            </p>
+            <button type="button" aria-label="ابدأ التحدي — تحدي صديق على النماذج الرسمية"
+              onClick={() => nav({ tab: "challenge" })}
+              className="pointer-events-auto mt-4 flex items-center gap-1 rounded-full bg-white px-5 py-2.5 font-black text-[var(--accent-strong)] shadow-lg transition hover:-translate-y-0.5">
+              ابدأ التحدي <Icon name="chevron" size={18} />
             </button>
-          )}
+          </div>
+          <span className="mt-5 flex items-center justify-center gap-1.5" aria-hidden>
+            <span className="h-1.5 w-6 rounded-full bg-[var(--amber)]" />
+            <span className="h-1.5 w-1.5 rounded-full bg-white/50" />
+            <span className="h-1.5 w-1.5 rounded-full bg-white/50" />
+            <span className="h-1.5 w-1.5 rounded-full bg-white/50" />
+          </span>
         </div>
       </section>
+
+      {/* تصفّح حسب الفئة: دوائر باستيل */}
+      <div className="mb-3 mt-7 flex items-end justify-between gap-3">
+        <h2 className="text-xl font-black">تصفّح حسب الفئة</h2>
+        <button type="button" className="flex shrink-0 items-center gap-0.5 text-sm font-black text-[var(--accent-strong)]"
+          onClick={() => nav({ tab: "curriculum" })}>عرض الكل <Icon name="chevron" size={16} /></button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 sm:gap-3">
+        {([
+          { label: "الكل", bg: "#07705f", fg: "#ffffff", icon: "layers", route: { tab: "curriculum" } as Route },
+          { label: "اللغة العربية", bg: "#fde8d7", fg: "#d95f43", glyph: "أ", route: { tab: "curriculum", subject: "arabic" } as Route },
+          { label: "الرياضيات", bg: "#dff2e9", fg: "#07705f", glyph: "√x", route: { tab: "curriculum", subject: "math" } as Route },
+          { label: "العلوم", bg: "#e7e2f5", fg: "#6d5ba8", icon: "atom", route: { tab: "curriculum", subject: "science" } as Route },
+          { label: "الإنجليزية", bg: "#dcedf7", fg: "#2f6f9f", glyph: "Aa", route: { tab: "curriculum", subject: "english" } as Route },
+          { label: "الفنون", bg: "#fde3ea", fg: "#c94f78", icon: "palette", route: { tab: "curriculum", subject: "art" } as Route },
+          { label: "البرمجة", bg: "#fdf0cd", fg: "#9a6a06", glyph: "</>", route: { tab: "code" } as Route },
+        ]).map((c) => (
+          <button key={c.label} type="button" aria-label={`فتح ${c.label}`}
+            onClick={() => nav(c.route)}
+            className="flex flex-col items-center gap-1.5 rounded-3xl px-0.5 py-1.5 transition hover:-translate-y-0.5">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full text-lg font-black shadow-[0_10px_20px_-12px_rgba(6,95,82,0.55)] sm:h-16 sm:w-16 sm:text-2xl"
+              style={{ background: c.bg, color: c.fg }} aria-hidden>
+              {c.glyph ? <span dir="ltr">{c.glyph}</span> : <Icon name={c.icon ?? "layers"} size={28} />}
+            </span>
+            <span className="w-full text-center text-[10px] font-black leading-tight sm:text-sm">{c.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* أكمل التعلّم */}
+      <section aria-label="أكمل التعلّم" className="card mt-7 !rounded-[1.75rem] p-4 sm:p-5">
+        <div className="flex items-end justify-between gap-3">
+          <h2 className="text-xl font-black">أكمل التعلّم</h2>
+          {student && d ? (
+            <span className="flex shrink-0 items-center gap-0.5 text-sm font-bold text-[var(--dim)]">
+              <Icon name="chevron" size={16} />
+              {arNum(Math.max(0, d.lessonsTotal - d.lessonsDone))} درس متبقي
+            </span>
+          ) : (
+            <button type="button" className="flex shrink-0 items-center gap-0.5 text-sm font-black text-[var(--accent-strong)]"
+              onClick={() => nav({ tab: "curriculum" })}>عرض الكل <Icon name="chevron" size={16} /></button>
+          )}
+        </div>
+        <button type="button"
+          aria-label={d?.continueLesson ? `استكمال درس ${d.continueLesson.lessonTitle}` : "ابدأ منهج الترم الأول"}
+          onClick={() => d?.continueLesson
+            ? nav({
+                tab: "curriculum", subject: d.continueLesson.subjectId,
+                lessonKey: d.continueLesson.lessonKey,
+                lessonTitle: d.continueLesson.lessonTitle,
+                subjectName: d.continueLesson.subjectName,
+              })
+            : nav({ tab: "curriculum" })}
+          className="mt-3 flex w-full items-center gap-3 text-start sm:gap-4">
+          <span className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl sm:w-36"
+            style={{ background: "linear-gradient(160deg,#bfe6d8 0%,#7fc9a8 55%,#3d9a72 100%)" }} aria-hidden>
+            <span className="absolute start-3 top-2.5 h-6 w-6 rounded-full bg-[#ffd21f]" />
+            <span className="absolute -bottom-5 start-0 h-14 w-20 rounded-full bg-[#2f7d5c] opacity-70" />
+            <span className="absolute -bottom-7 end-0 h-16 w-24 rounded-full bg-[#256b4e] opacity-80" />
+            <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[var(--accent-strong)] shadow-lg">
+              <Icon name="play" size={22} />
+            </span>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="inline-block rounded-full bg-[var(--pink-soft)] px-2.5 py-0.5 text-[11px] font-black text-[#c94f78]">
+              {d?.continueLesson ? d.continueLesson.subjectName : "منهج الترم الأول"}
+            </span>
+            <span className="mt-1.5 block truncate font-black sm:text-lg">
+              {d?.continueLesson ? d.continueLesson.lessonTitle : "ابدأ منهج الترم الأول"}
+            </span>
+            <span className="mt-2.5 flex items-center gap-2">
+              <span className="flex-1">
+                <ProgressBar pct={d?.lessonsTotal ? (d.lessonsDone / d.lessonsTotal) * 100 : 0} />
+              </span>
+              <span className="text-sm font-black text-[var(--accent-strong)]" dir="ltr">
+                {d?.lessonsTotal ? Math.round((d.lessonsDone / d.lessonsTotal) * 100) : 0}%
+              </span>
+            </span>
+            <span className="mt-1 block text-xs font-bold text-[var(--dim)]">
+              {d ? `الدرس ${arNum(d.lessonsDone)} من ${arNum(d.lessonsTotal)}` : "سجّل حسابك عشان تقدمك يتحفظ"}
+            </span>
+          </span>
+          <span className="btn-grad flex h-12 w-12 shrink-0 items-center justify-center rounded-full sm:h-14 sm:w-14" aria-hidden>
+            <Icon name="play" size={24} />
+          </span>
+        </button>
+      </section>
+
+      {/* دورات مميزة */}
+      <div className="mb-3 mt-7 flex items-end justify-between gap-3">
+        <h2 className="text-xl font-black">دورات مميزة</h2>
+        <button type="button" className="flex shrink-0 items-center gap-0.5 text-sm font-black text-[var(--accent-strong)]"
+          onClick={() => nav({ tab: "models" })}>عرض الكل <Icon name="chevron" size={16} /></button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        {([
+          {
+            subject: "science", img: scienceLab, category: "العلوم والتجارب",
+            title: "العلوم الممتعة — تجارب", alt: "أدوات معمل علوم ونبتة في دورق",
+          },
+          {
+            subject: "arabic", img: arabicCalligraphy, category: "اللغة العربية",
+            title: "النحو من الأساسيات", alt: "خط عربي بكلمة لغتي على خلفية خضراء مزرقّة",
+          },
+        ]).map((c) => {
+          const meta = boot.subjects.find((x) => x.id === c.subject);
+          return (
+            <div key={c.subject} className="card relative overflow-hidden !rounded-[1.75rem] p-0">
+              <button type="button" aria-label="المفضلة — محفوظاتك"
+                onClick={() => nav({ tab: "more", section: "bookmarks" })}
+                className="absolute start-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#c94f78] shadow">
+                <Icon name="heart" size={18} />
+              </button>
+              <button type="button"
+                aria-label={`${c.title} — نماذج ${meta?.name ?? ""} الرسمية`}
+                onClick={() => nav({ tab: "models", subject: c.subject })}
+                className="block w-full text-start transition hover:-translate-y-0.5">
+                <span className="relative block">
+                  <img src={c.img} alt={c.alt} className="h-28 w-full object-cover sm:h-40" loading="lazy" />
+                  <span className="absolute bottom-3 end-3 rounded-full px-2.5 py-1 text-[11px] font-black text-[#5c3a00] shadow"
+                    style={{ background: "linear-gradient(135deg,#f7b733,#f2a81d)" }}>
+                    نماذج رسمية
+                  </span>
+                </span>
+                <span className="block px-4 pt-3 text-xs font-black text-[var(--accent-strong)]">{c.category}</span>
+                <span className="block px-4 pt-0.5 font-black leading-snug">{c.title}</span>
+                <span className="flex items-center gap-1 px-4 pt-1.5 text-xs font-bold text-[var(--dim)]">
+                  <Icon name="star" size={14} className="text-[var(--amber)]" />
+                  {meta ? `${arNum(meta.models)} نموذجًا رسميًا • ${arNum(meta.questions)} سؤالًا بالحلول` : ""}
+                </span>
+                <span className="flex items-center justify-between px-4 pb-4 pt-2">
+                  <span className="font-black text-[var(--accent-strong)]">مجانًا</span>
+                  <span className="flex -space-x-1.5" aria-hidden>
+                    <span className="h-5 w-5 rounded-full bg-[#fde8d7] ring-2 ring-[var(--surface)]" />
+                    <span className="h-5 w-5 rounded-full bg-[#dff2e9] ring-2 ring-[var(--surface)]" />
+                    <span className="h-5 w-5 rounded-full bg-[#fdf0cd] ring-2 ring-[var(--surface)]" />
+                  </span>
+                </span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* هدفك اليومي */}
+      <section aria-label="هدفك اليومي"
+        className="mt-5 flex items-center gap-3 overflow-hidden rounded-[1.75rem] p-4 shadow-[var(--shadow-card)] sm:gap-4 sm:p-5"
+        style={{ background: "var(--yellow-banner)" }}>
+        <span className="relative flex h-[4.5rem] w-[4.5rem] shrink-0 items-center justify-center" aria-hidden>
+          <svg viewBox="0 0 72 72" className="absolute inset-0 h-full w-full -rotate-90">
+            <circle cx="36" cy="36" r="31" fill="rgba(255,255,255,0.55)" stroke="rgba(255,255,255,0.8)" strokeWidth="7" />
+            <circle cx="36" cy="36" r="31" fill="none" stroke="#07705f" strokeWidth="7"
+              strokeLinecap="round"
+              strokeDasharray={2 * Math.PI * 31}
+              strokeDashoffset={2 * Math.PI * 31 * (1 - (student && d && d.todayTasks > 0 ? d.todayTasksDone / d.todayTasks : 0))} />
+          </svg>
+          <span className="relative text-base font-black text-[var(--accent-strong)]" dir="ltr">
+            {student && d && d.todayTasks > 0 ? Math.round((d.todayTasksDone / d.todayTasks) * 100) : 0}%
+          </span>
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-black leading-snug">هدفك اليومي</h2>
+          <p className="text-sm font-semibold text-[var(--dim)]">
+            {student && d
+              ? d.todayTasks > 0
+                ? `أكملت ${arNum(d.todayTasksDone)} من ${arNum(d.todayTasks)} مهمة اليوم`
+                : "لسه ما عندكش مهام النهاردة — ضيف أول مهمة"
+              : "سجّل حسابك وحط هدفك اليومي"}
+          </p>
+          <span className="mt-1 flex items-center gap-1" aria-hidden>
+            {[0, 1, 2].map((i) => (
+              <Icon key={i} name="flame" size={17}
+                className={student && d && d.todayTasks > 0 && i < Math.round((d.todayTasksDone / d.todayTasks) * 3)
+                  ? "text-[#f08c00]" : "text-[var(--dot-inactive)]"} />
+            ))}
+          </span>
+        </div>
+        <button type="button" aria-label="أكمل الآن — مخطط المذاكرة"
+          onClick={() => {
+            if (!student) { requireAuth({ tab: "planner" }); return; }
+            nav({ tab: "planner" });
+          }}
+          className="btn-grad flex shrink-0 items-center gap-1 rounded-full px-4 py-2.5 font-black shadow transition hover:-translate-y-0.5">
+          أكمل الآن <Icon name="chevron" size={17} />
+        </button>
+      </section>
+
+      {/* كارت الهدف */}
+      <section aria-label="هدفك" className="hero-grad relative mt-5 overflow-hidden rounded-[1.75rem] px-5 py-5 sm:px-7">
+        <span aria-hidden className="absolute -start-6 -top-10 h-32 w-32 rounded-full bg-[var(--orange-500)] opacity-25" />
+        <div className="relative flex items-center gap-4">
+          <span className="relative hidden h-24 w-24 shrink-0 items-center justify-center sm:flex" aria-hidden>
+            <Icon name="curriculum" size={76} className="text-[var(--orange-300)]" />
+            <Icon name="rocket" size={44} className="absolute -top-1 end-0 text-[var(--orange-400)]" />
+            <Icon name="trophy" size={30} className="absolute bottom-0 start-0 text-[var(--orange-200)]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-sm font-bold opacity-95">
+              <Icon name="target" size={17} className="text-[var(--orange-300)]" />
+              {student ? "هدفك الجاي" : "هدف المنصة ليك"}
+            </p>
+            {student ? (
+              <>
+                <p className="mt-1 text-2xl font-black">
+                  اجمع <span className="text-[var(--orange-300)]">{arNum(student.level * student.level * 100)}</span> نقطة
+                  <span className="text-base font-bold opacity-90"> ووصل للمستوى {arNum(student.level + 1)}</span>
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-black text-[var(--purple-dark)]">
+                    {arNum(Math.min(100, Math.round(((student.xp - (student.level - 1) ** 2 * 100) / Math.max(1, student.level ** 2 * 100 - (student.level - 1) ** 2 * 100)) * 100)))}٪
+                  </span>
+                  <div className="h-3 flex-1 overflow-hidden rounded-full bg-white/25" role="progressbar"
+                    aria-valuenow={Math.min(100, Math.round(((student.xp - (student.level - 1) ** 2 * 100) / Math.max(1, student.level ** 2 * 100 - (student.level - 1) ** 2 * 100)) * 100))}
+                    aria-valuemin={0} aria-valuemax={100} aria-label="تقدمك للمستوى الجاي">
+                    <div className="h-full rounded-full bg-[var(--orange-300)]"
+                      style={{ width: `${Math.min(100, ((student.xp - (student.level - 1) ** 2 * 100) / Math.max(1, student.level ** 2 * 100 - (student.level - 1) ** 2 * 100)) * 100)}%` }} />
+                  </div>
+                </div>
+                <p className="mt-1.5 text-xs font-bold opacity-90">
+                  {arNum(student.xp)} / {arNum(student.level * student.level * 100)} نقطة — مستوى {arNum(student.level)}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-2xl font-black">
+                  حل <span className="text-[var(--orange-300)]">{arNum(boot.totals.models)}</span> نموذج رسمي
+                  <span className="text-base font-bold opacity-90"> — {arNum(boot.totals.questions)} سؤال بالحلول</span>
+                </p>
+                <button type="button" className="mt-3 rounded-full bg-white px-5 py-2.5 font-black text-[var(--navy-800)] shadow-lg"
+                  onClick={() => requireAuth({ tab: "home" })}>
+                  اعمل حساب مجاني وابدأ
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* اختصارات كل الأقسام */}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {([
+          ["models", "models", "النماذج الرسمية"], ["ai", "ai", "Ma3refa AI"],
+          ["code", "code", "أكاديمية البرمجة"], ["academy", "academy", "الأكاديمية"],
+          ["ecosystem", "globe", "المنظومة"], ["focus", "focus", "التركيز"],
+          ["exams", "exams", "امتحانات"], ["challenge", "challenge", "تحدي صديق"],
+        ] as const).map(([tab, icon, label]) => (
+          <button key={tab} type="button" className="chip flex items-center gap-1.5 px-3.5 py-2 text-sm font-black"
+            aria-label={`فتح قسم ${label}`} onClick={() => nav({ tab } as Route)}>
+            <Icon name={icon} size={17} className="text-[var(--accent-strong)]" /> {label}
+          </button>
+        ))}
+      </div>
+
+      {/* تحديات اليوم */}
+      <div className="mb-3 mt-7 flex items-end justify-between gap-3">
+        <h2 className="flex items-center gap-1.5 text-xl font-black">
+          <Icon name="zap" size={22} className="text-[var(--accent-strong)]" /> تحديات اليوم
+        </h2>
+        <button type="button" className="flex shrink-0 items-center gap-0.5 text-sm font-black text-[var(--navy-700)]"
+          onClick={() => nav({ tab: "challenge" })}>عرض الكل <Icon name="chevron" size={16} /></button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" aria-label="تحدي اليوم — سؤال من النماذج الرسمية"
+          onClick={() => document.getElementById("daily-challenge")?.scrollIntoView({ behavior: "smooth" })}
+          className="relative overflow-hidden rounded-[1.75rem] bg-[var(--grad-orange)] p-4 text-start text-[#4a2f00] shadow-[0_14px_28px_-14px_rgba(242,168,29,0.9)] transition hover:-translate-y-0.5">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/40" aria-hidden>
+            <Icon name="trophy" size={26} />
+          </span>
+          <span className="mt-2 block text-lg font-black leading-snug">تحدي اليوم</span>
+          <span className="block text-sm font-bold opacity-90">
+            {boot.daily ? `سؤال ${boot.daily.subjectName} من النماذج الرسمية` : "سؤال جديد كل يوم"}
+          </span>
+          <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-[var(--navy-900)] px-3 py-1 text-xs font-black text-white">
+            <Icon name="star" size={14} /> {arNum(15)} نقطة لو صح
+          </span>
+        </button>
+        <button type="button" aria-label="تحدي صديق على نفس النموذج الرسمي"
+          onClick={() => nav({ tab: "challenge" })}
+          className="hero-grad relative overflow-hidden rounded-[1.75rem] p-4 text-start transition hover:-translate-y-0.5">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-[var(--orange-300)]" aria-hidden>
+            <Icon name="target" size={26} />
+          </span>
+          <span className="mt-2 block text-lg font-black leading-snug">تحدي صديق</span>
+          <span className="block text-sm font-bold opacity-90">نافس صاحبك على نفس النموذج الرسمي</span>
+          <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-black text-[var(--navy-800)]">
+            <Icon name="challenge" size={14} /> ابدأ التحدي
+          </span>
+        </button>
+      </div>
 
       <HomeLeaderboard boot={boot} />
 
@@ -363,7 +848,7 @@ function Home({ boot }: { boot: Boot }) {
         <div className="mt-4 space-y-2">
           {boot.announcements.map((a) => (
             <div key={a.id} className="card border-s-4 !border-s-[var(--accent2)] p-4" role="status">
-              <p className="flex items-center gap-2 font-black"><Icon name="megaphone" size={19} className="text-[var(--accent)]" /> {a.title}</p>
+              <p className="flex items-center gap-2 font-black"><Icon name="megaphone" size={19} className="text-[var(--accent-strong)]" /> {a.title}</p>
               {a.body && <p className="mt-1 text-sm leading-7">{a.body}</p>}
             </div>
           ))}
@@ -382,7 +867,7 @@ function Home({ boot }: { boot: Boot }) {
               <button key={tab} type="button" className="card p-4 text-start transition hover:-translate-y-0.5"
                 aria-label={`فتح ${title}`}
                 onClick={() => nav({ tab } as Route)}>
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
                   <Icon name={icon} size={26} />
                 </span>
                 <span className="mt-2 block font-black">{title}</span>
@@ -404,7 +889,7 @@ function Home({ boot }: { boot: Boot }) {
               ["curriculum", `${arNum(d.lessonsDone)}/${arNum(d.lessonsTotal)} درس`, "من منهج الترم الأول"],
             ].map(([icon, value, label]) => (
               <div key={label} className="card p-4 text-center">
-                <p className="flex justify-center text-[var(--accent)]" aria-hidden><Icon name={icon ?? ""} size={30} /></p>
+                <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name={icon ?? ""} size={30} /></p>
                 <p className="mt-1 text-xl font-black">{value}</p>
                 <p className="text-xs font-bold text-[var(--dim)]">{label}</p>
               </div>
@@ -421,13 +906,13 @@ function Home({ boot }: { boot: Boot }) {
             <div className="mt-3 flex flex-wrap gap-2 text-sm font-bold">
               <span className="chip px-3 py-1.5">مهام النهاردة: {arNum(d.todayTasksDone)}/{arNum(d.todayTasks)}</span>
               <span className="chip px-3 py-1.5">أخطاء محتاجة مراجعة: {arNum(d.mistakesOpen)}</span>
-              <button type="button" className="chip px-3 py-1.5 text-[var(--accent)]"
+              <button type="button" className="chip px-3 py-1.5 text-[var(--accent-strong)]"
                 onClick={() => nav({ tab: "more", section: "analytics" })}>شوف تحليلاتك <Icon name="forward" size={16} /></button>
             </div>
           </div>
           <div className="card mt-3 border-s-4 !border-s-[var(--accent2)] p-4" role="status">
             <p className="flex items-center gap-2 font-black">
-              <Icon name="sparkles" size={19} className="text-[var(--accent)]" /> توصية Ma3refa AI ليك النهاردة
+              <Icon name="sparkles" size={19} className="text-[var(--accent-strong)]" /> توصية Ma3refa AI ليك النهاردة
             </p>
             <p className="mt-1 text-sm leading-7">{d.recommendation}</p>
             <div className="mt-2 flex flex-wrap gap-2 text-sm font-bold">
@@ -447,14 +932,14 @@ function Home({ boot }: { boot: Boot }) {
                   lessonTitle: d.continueLesson!.lessonTitle,
                   subjectName: d.continueLesson!.subjectName,
                 })}>
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
                   <Icon name="play" size={26} />
                 </span>
                 <span className="flex-1">
                   <span className="block font-black">{d.continueLesson.lessonTitle}</span>
                   <span className="block text-sm text-[var(--dim)]">{d.continueLesson.subjectName} — الترم الأول</span>
                 </span>
-                <span className="font-black text-[var(--accent)]">كمّل <Icon name="forward" size={16} /></span>
+                <span className="font-black text-[var(--accent-strong)]">كمّل <Icon name="forward" size={16} /></span>
               </button>
             </>
           )}
@@ -466,7 +951,7 @@ function Home({ boot }: { boot: Boot }) {
                   <button key={t.id} type="button" className="card flex w-full items-center gap-3 p-3 text-start"
                     aria-label={`مهمة ${t.title} في المخطط`}
                     onClick={() => nav({ tab: "planner" })}>
-                    <span className="text-[var(--accent)]" aria-hidden><Icon name="planner" size={22} /></span>
+                    <span className="text-[var(--accent-strong)]" aria-hidden><Icon name="planner" size={22} /></span>
                     <span className="flex-1">
                       <span className="block font-bold leading-tight">{t.title}</span>
                       {t.subject && <span className="block text-xs text-[var(--dim)]">{t.subject}</span>}
@@ -512,8 +997,9 @@ function Home({ boot }: { boot: Boot }) {
 
       {boot.daily && (
         <>
+          <div id="daily-challenge" className="scroll-mt-24" />
           <SectionTitle sub={`سؤال حقيقي من النماذج الرسمية — ${boot.daily.subjectName}، النموذج ${arNum(boot.daily.modelIndex + 1)}`}>
-            <Icon name="sparkles" size={24} className="text-[var(--accent)]" /> تحدي اليوم
+            <Icon name="sparkles" size={24} className="text-[var(--accent-strong)]" /> تحدي اليوم
           </SectionTitle>
           <div className="card p-5">
             {boot.daily.done && !dailyResult ? (
@@ -583,7 +1069,7 @@ function Home({ boot }: { boot: Boot }) {
           <button key={n.tab} type="button" className="chip flex items-center gap-2 px-4 py-2.5 font-black"
             aria-label={`فتح قسم ${n.label}`}
             onClick={() => nav({ tab: n.tab } as Route)}>
-            <Icon name={n.icon} size={19} className="text-[var(--accent)]" /> {n.label}
+            <Icon name={n.icon} size={19} className="text-[var(--accent-strong)]" /> {n.label}
           </button>
         ))}
       </div>
@@ -725,9 +1211,9 @@ function AuthModal({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   });
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4"
+    <div className="fixed inset-0 z-30 flex items-end justify-center modal-overlay p-0 sm:items-center sm:p-4"
       role="dialog" aria-modal="true" aria-label="تسجيل الدخول أو إنشاء حساب">
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[var(--surface)] p-6 pb-safe sm:rounded-3xl">
+      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto modal-panel rounded-t-3xl p-6 pb-safe sm:rounded-3xl">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-black">
             {mode === "register" ? "اعمل حسابك المجاني" : mode === "login" ? "تسجيل الدخول" : "استرداد كلمة السر"}
@@ -819,12 +1305,12 @@ function AuthModal({ onClose, onDone }: { onClose: () => void; onDone: () => voi
         {!notice && (
           <div className="mt-4 flex flex-wrap justify-center gap-3 text-sm font-bold">
             {mode !== "login" && (
-              <button type="button" className="text-[var(--accent)]" onClick={() => { setMode("login"); setError(""); }}>
+              <button type="button" className="text-[var(--accent-strong)]" onClick={() => { setMode("login"); setError(""); }}>
                 عندي حساب، دخول
               </button>
             )}
             {mode !== "register" && (
-              <button type="button" className="text-[var(--accent)]" onClick={() => { setMode("register"); setError(""); }}>
+              <button type="button" className="text-[var(--accent-strong)]" onClick={() => { setMode("register"); setError(""); }}>
                 حساب جديد
               </button>
             )}
@@ -850,7 +1336,7 @@ function MessagesButton() {
   const pending = inbox.data?.pendingCount ?? 0;
   return (
     <button type="button"
-      className="chip relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg sm:h-10 sm:w-10"
+      className="bar-chip relative flex h-9 w-9 shrink-0 items-center justify-center text-lg sm:h-10 sm:w-10"
       aria-label={pending > 0 ? `الرسائل — ${pending} طلب مستني ردك` : "الرسائل"}
       onClick={() => {
         if (!token) { requireAuth({ tab: "ecosystem", section: "messages" }); return; }
@@ -858,7 +1344,7 @@ function MessagesButton() {
       }}>
       <Icon name="mail" size={20} />
       {pending > 0 && (
-        <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--bad)] px-1 text-[11px] font-black text-white" aria-hidden>
+        <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center badge-count px-1 text-[11px]" aria-hidden>
           {arNum(pending)}
         </span>
       )}
@@ -890,14 +1376,18 @@ function HomeLeaderboard({ boot }: { boot: Boot }) {
     onError: (e) => setError(errMsg(e)),
   });
   const rows = (board.data?.rows ?? []).slice(0, 10);
-  const medal = (rank: number) =>
-    rank === 1 ? "text-[#d4a017]" : rank === 2 ? "text-[#8a94a6]" : rank === 3 ? "text-[#b87333]" : "text-[var(--dim)]";
   return (
     <section aria-label="ترتيب الطلبة">
-      <SectionTitle sub="مرتب بالنقاط XP — كل ما تحل وتتعلم أكتر، ترتيبك يعلى">ترتيب الطلبة</SectionTitle>
+      <div className="mb-3 mt-7 flex items-end justify-between gap-3">
+        <h2 className="flex items-center gap-1.5 text-xl font-black">
+          <Icon name="crown" size={23} className="text-[var(--accent-strong)]" /> لوحة الشرف
+        </h2>
+        <button type="button" className="flex shrink-0 items-center gap-0.5 text-sm font-black text-[var(--accent-strong)]"
+          onClick={() => nav({ tab: "more", section: "achievements" })}>عرض الكل <Icon name="chevron" size={16} /></button>
+      </div>
       {boot.student && board.data && (
         <div className="hero-grad mb-3 flex flex-wrap items-center gap-3 rounded-3xl px-5 py-4">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/18" aria-hidden>
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl on-navy-chip" aria-hidden>
             <Icon name="trophy" size={26} />
           </span>
           <span className="flex-1">
@@ -910,7 +1400,7 @@ function HomeLeaderboard({ boot }: { boot: Boot }) {
             </span>
           </span>
           {!board.data.optedIn && (
-            <button type="button" className="rounded-2xl bg-white px-4 py-2.5 font-black text-[#0b2a63]"
+            <button type="button" className="btn-on-navy rounded-2xl px-4 py-2.5 font-black"
               disabled={optIn.isPending} onClick={() => { setError(""); optIn.mutate(); }}>
               اظهر اسمي في الترتيب
             </button>
@@ -929,27 +1419,53 @@ function HomeLeaderboard({ boot }: { boot: Boot }) {
                 onClick={() => requireAuth({ tab: "home" })}>اعمل حساب وابدأ</button>
             ) : undefined} />
         ) : (
-          <ol className="card divide-y divide-[var(--border)] overflow-hidden">
-            {rows.map((r) => (
-              <li key={r.rank}
-                className={`flex items-center gap-3 px-4 py-3 ${r.isMe ? "bg-[var(--surface2)]" : ""}`}
-                aria-label={`الترتيب ${r.rank}: ${r.displayName} — ${r.xp} نقطة${r.isMe ? " (ده انت)" : ""}`}>
-                <span className={`flex w-9 shrink-0 items-center justify-center gap-0.5 text-lg font-black ${medal(r.rank)}`}>
-                  {r.rank <= 3 ? <Icon name="trophy" size={20} /> : null}{arNum(r.rank)}
-                </span>
-                <span className="text-[var(--accent)]" aria-hidden><Icon name={r.avatar} size={26} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-black">{r.displayName}{r.isMe ? " (انت)" : ""}</span>
-                  <span className="block text-xs font-bold text-[var(--dim)]">مستوى {arNum(r.level)}</span>
-                </span>
-                <span className="flex items-center gap-1 font-black text-[var(--accent)]">
-                  <Icon name="star" size={18} /> {arNum(r.xp)} XP
-                </span>
-              </li>
-            ))}
-          </ol>
+          <>
+            {/* منصة التتويج: الأول في النص وأعلى، والتاني والتالت جنبه */}
+            <div className="card !rounded-[1.75rem] px-3 pb-0 pt-5">
+              <div className="grid grid-cols-3 items-end gap-2">
+                {[rows[1], rows[0], rows[2]].map((r, i) => r ? (
+                  <div key={r.rank} className="flex flex-col items-center text-center"
+                    aria-label={`الترتيب ${r.rank}: ${r.displayName} — ${r.xp} نقطة${r.isMe ? " (ده انت)" : ""}`}>
+                    {r.rank === 1 && <Icon name="crown" size={26} className="mb-0.5 text-[var(--accent-strong)]" />}
+                    <span className={`flex items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-strong)] ring-4 ${r.rank === 1 ? "h-16 w-16 ring-[var(--orange-300)]" : "h-12 w-12 ring-[var(--navy-100)]"}`} aria-hidden>
+                      <Icon name={r.avatar} size={r.rank === 1 ? 34 : 28} />
+                    </span>
+                    <span className={`mt-2 flex w-full flex-col items-center rounded-t-3xl px-1 pb-3 pt-2 ${r.rank === 1 ? "bg-[var(--grad-orange)] text-[var(--on-accent)]" : "bg-[var(--surface2)]"}`}
+                      style={{ minHeight: r.rank === 1 ? 118 : i === 0 ? 92 : 78 }}>
+                      <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm font-black ${r.rank === 1 ? "bg-white text-[var(--accent-strong)]" : "bg-[var(--navy-800)] text-white"}`}>
+                        {arNum(r.rank)}
+                      </span>
+                      <span className="mt-1 w-full truncate text-sm font-black">{r.displayName}{r.isMe ? " (انت)" : ""}</span>
+                      <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-black ${r.rank === 1 ? "bg-[var(--navy-900)] text-white" : "bg-[var(--surface)] text-[var(--accent-strong)]"}`}>
+                        <Icon name="star" size={13} /> {arNum(r.xp)}
+                      </span>
+                    </span>
+                  </div>
+                ) : <div key={i} aria-hidden />)}
+              </div>
+            </div>
+            {rows.length > 3 && (
+              <ol className="card mt-3 divide-y divide-[var(--border)] overflow-hidden !rounded-[1.75rem]">
+                {rows.slice(3).map((r) => (
+                  <li key={r.rank}
+                    className={`flex items-center gap-3 px-4 py-3 ${r.isMe ? "bg-[var(--accent-soft)]" : ""}`}
+                    aria-label={`الترتيب ${r.rank}: ${r.displayName} — ${r.xp} نقطة${r.isMe ? " (ده انت)" : ""}`}>
+                    <span className="flex w-9 shrink-0 items-center justify-center text-lg font-black text-[var(--dim)]">{arNum(r.rank)}</span>
+                    <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={r.avatar} size={26} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-black">{r.displayName}{r.isMe ? " (انت)" : ""}</span>
+                      <span className="block text-xs font-bold text-[var(--dim)]">مستوى {arNum(r.level)}</span>
+                    </span>
+                    <span className="flex items-center gap-1 font-black text-[var(--accent-strong)]">
+                      <Icon name="star" size={18} /> {arNum(r.xp)} XP
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
         )}
-      <button type="button" className="mt-2 flex items-center gap-1 text-sm font-black text-[var(--accent)]"
+      <button type="button" className="mt-2 flex items-center gap-1 text-sm font-black text-[var(--accent-strong)]"
         onClick={() => nav({ tab: "more", section: "achievements" })}>
         شوف الترتيب الكامل وإنجازاتك <Icon name="forward" size={16} />
       </button>

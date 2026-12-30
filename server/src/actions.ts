@@ -1,7 +1,8 @@
 import { defineAction, z, type ActionsModule, type Ctx } from "./sdk";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { CURRICULUM, EXAM_SCHEDULE, FORMULAS } from "./curriculum";
+import { ACADEMY_REGISTRY } from "./academy-registry";
 import modelsDataRaw from "./models-data.json";
 
 /* ---------- النماذج الاسترشادية الرسمية (بيانات طريق النجاح الموثقة) ---------- */
@@ -38,17 +39,17 @@ function normalizeModel(subject: string, index: number): ModelItem[] {
 }
 
 const SUBJECT_META: Record<string, { icon: string; color: string; added: boolean }> = {
-  arabic: { icon: "arabic", color: "#2563eb", added: true },
-  english: { icon: "english", color: "#0891b2", added: true },
-  math: { icon: "math", color: "#7c3aed", added: true },
-  mathen: { icon: "math", color: "#7c3aed", added: true },
-  science: { icon: "science", color: "#059669", added: true },
-  scienceen: { icon: "science", color: "#059669", added: true },
-  social: { icon: "social", color: "#d97706", added: true },
-  religion: { icon: "religion", color: "#16a34a", added: false },
-  tech: { icon: "tech", color: "#0ea5e9", added: false },
-  ict: { icon: "tech", color: "#0ea5e9", added: false },
-  art: { icon: "art", color: "#db2777", added: false },
+  arabic: { icon: "arabic", color: "var(--subject-1)", added: true },
+  english: { icon: "english", color: "var(--subject-2)", added: true },
+  math: { icon: "math", color: "var(--subject-4)", added: true },
+  mathen: { icon: "math", color: "var(--subject-4)", added: true },
+  science: { icon: "science", color: "var(--subject-3)", added: true },
+  scienceen: { icon: "science", color: "var(--subject-3)", added: true },
+  social: { icon: "social", color: "var(--subject-2)", added: true },
+  religion: { icon: "religion", color: "var(--subject-1)", added: false },
+  tech: { icon: "tech", color: "var(--subject-3)", added: false },
+  ict: { icon: "tech", color: "var(--subject-3)", added: false },
+  art: { icon: "art", color: "var(--subject-4)", added: false },
 };
 
 function subjectStats() {
@@ -58,7 +59,7 @@ function subjectStats() {
     for (const m of models) for (const it of m) {
       if (Array.isArray(it) && it[0] === "q") { questions++; if (Array.isArray(it[3])) mcq++; }
     }
-    const meta = SUBJECT_META[s.id] ?? { icon: "curriculum", color: "#2563eb", added: true };
+    const meta = SUBJECT_META[s.id] ?? { icon: "curriculum", color: "var(--subject-1)", added: true };
     return { id: s.id, name: s.name, dir: s.dir, models: models.length, questions, mcq, written: questions - mcq, ...meta };
   });
 }
@@ -113,11 +114,123 @@ async function touchStreak(ctx: Ctx, student: Student): Promise<Student> {
   return { ...student, streak, lastActiveDate: today };
 }
 
-async function addXp(ctx: Ctx, studentId: number, xp: number) {
-  if (xp <= 0) return;
+/* ---------- أمان النقاط ----------
+   مفيش XP بيتمنح لمجرد إن العميل قال إنه يستحقه: كل منح بيعدي على
+   دفتر النقاط (xp_ledger) بمفتاح فريد (طالب + مصدر + مرجع)، فالتكرار
+   والطلبات المتوازية وإعادة الإكمال ما تمنحش النقاط مرتين، والزيادة
+   نفسها ذرّية على السيرفر. التصحيح دايمًا من بيانات السيرفر. */
+async function awardXp(
+  ctx: Ctx, studentId: number, source: string, ref: string, points: number,
+): Promise<number> {
+  if (points <= 0) return 0;
   const db = ctx.db<typeof schema>();
-  const [s] = await db.select().from(schema.students).where(eq(schema.students.id, studentId));
-  if (s) await db.update(schema.students).set({ xp: s.xp + xp }).where(eq(schema.students.id, studentId));
+  const inserted = await db.insert(schema.xpLedger)
+    .values({ studentId, source, ref: ref.slice(0, 200), points })
+    .onConflictDoNothing()
+    .returning({ id: schema.xpLedger.id });
+  if (!inserted.length) return 0; // اتمنحت قبل كده لنفس السبب
+  await db.update(schema.students)
+    .set({ xp: sql`${schema.students.xp} + ${points}` })
+    .where(eq(schema.students.id, studentId));
+  return points;
+}
+
+/* مجموع نقاط مصدر معين في آخر ٢٤ ساعة — لحدود المصادر القابلة للتكرار */
+async function xpRecent(ctx: Ctx, studentId: number, source: string): Promise<number> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select({ points: schema.xpLedger.points }).from(schema.xpLedger)
+    .where(and(
+      eq(schema.xpLedger.studentId, studentId),
+      eq(schema.xpLedger.source, source),
+      gte(schema.xpLedger.createdAt, new Date(Date.now() - 86400000))));
+  return rows.reduce((n, r) => n + r.points, 0);
+}
+
+/* أفضل عدد إجابات اختيار من متعدد صحيحة اتمنح عنها نقاط قبل كده على
+   نفس النموذج — من دفتر النقاط نفسه، فما ينفعش التلاعب بيه. */
+async function prevRewardedMcq(
+  ctx: Ctx, studentId: number, subject: string, index: number,
+): Promise<number> {
+  const db = ctx.db<typeof schema>();
+  const prefix = `model:${subject}:${index}:mcq:`;
+  const rows = await db.select({ ref: schema.xpLedger.ref }).from(schema.xpLedger)
+    .where(and(
+      eq(schema.xpLedger.studentId, studentId),
+      eq(schema.xpLedger.source, "model")));
+  let best = 0;
+  for (const r of rows) {
+    if (!r.ref.startsWith(prefix)) continue;
+    const n = Number(r.ref.slice(prefix.length));
+    if (Number.isFinite(n)) best = Math.max(best, n);
+  }
+  return best;
+}
+
+interface GradedModel {
+  total: number; correct: number; mcqCorrect: number; answered: number;
+  questionCount: number;
+  mistakes: { question: string; correctAnswer: string; myAnswer: string }[];
+}
+
+/* تصحيح نموذج رسمي على السيرفر من بيانات النماذج نفسها.
+   النقاط بتتحسب من أسئلة الاختيار من متعدد المصححة هنا بس؛
+   التقييم الذاتي للمقالي بيأثر على النتيجة المعروضة مش على XP. */
+function gradeModelAnswers(
+  subject: string, index: number,
+  answers: { num: string; chosen: number; selfGrade: string }[],
+  writtenByQuestion: Map<string, string>,
+): GradedModel {
+  const items = normalizeModel(subject, index).filter((i) => i.type === "question");
+  const byNum = new Map(answers.map((a) => [a.num, a]));
+  let total = 0, correct = 0, mcqCorrect = 0, answered = 0;
+  const mistakes: GradedModel["mistakes"] = [];
+  for (const q of items) {
+    if (q.type !== "question") continue;
+    const a = byNum.get(q.num);
+    if (!a) continue;
+    if (q.options && q.correct >= 0) {
+      if (a.chosen < 0) continue;
+      answered++; total++;
+      if (a.chosen === q.correct) { correct++; mcqCorrect++; }
+      else mistakes.push({
+        question: q.text, correctAnswer: q.answer,
+        myAnswer: q.options[a.chosen] ?? "",
+      });
+    } else if (a.selfGrade) {
+      answered++; total++;
+      if (a.selfGrade === "correct") correct++;
+      else {
+        if (a.selfGrade === "partial") correct += 0.5;
+        mistakes.push({
+          question: q.text, correctAnswer: q.answer,
+          myAnswer: writtenByQuestion.get(q.text) ?? "",
+        });
+      }
+    }
+  }
+  return {
+    total, correct: Math.round(correct), mcqCorrect, answered,
+    questionCount: items.length, mistakes,
+  };
+}
+
+/* استحقاق نقاط نموذج: نقطتين لكل إجابة صحيحة فوق أفضل نتيجة سابقة،
+   ومكافأة إكمال ٢٠ مرة واحدة بس لما يجاوب على نص الأسئلة على الأقل. */
+async function awardModelXp(
+  ctx: Ctx, studentId: number, subject: string, index: number, g: GradedModel,
+): Promise<number> {
+  let earned = 0;
+  const prevBest = await prevRewardedMcq(ctx, studentId, subject, index);
+  if (g.mcqCorrect > prevBest) {
+    earned += await awardXp(ctx, studentId, "model",
+      `model:${subject}:${index}:mcq:${g.mcqCorrect}`,
+      (g.mcqCorrect - prevBest) * 2);
+  }
+  if (g.questionCount > 0 && g.answered >= Math.ceil(g.questionCount / 2)) {
+    earned += await awardXp(ctx, studentId, "model",
+      `model:${subject}:${index}:bonus`, 20);
+  }
+  return earned;
 }
 
 const levelOf = (xp: number) => Math.floor(Math.sqrt(xp / 100)) + 1;
@@ -137,9 +250,12 @@ async function applyCheatPenalty(
   await db.insert(schema.cheatPenalties).values({
     studentId, kind, detail: detail.slice(0, 300), context: context.slice(0, 200), points,
   });
-  const xp = Math.max(0, (s?.xp ?? 0) - points);
-  if (s) await db.update(schema.students).set({ xp }).where(eq(schema.students.id, studentId));
-  return { points, xp };
+  if (s) await db.update(schema.students)
+    .set({ xp: sql`MAX(0, ${schema.students.xp} - ${points})` })
+    .where(eq(schema.students.id, studentId));
+  const [after] = await db.select({ xp: schema.students.xp }).from(schema.students)
+    .where(eq(schema.students.id, studentId));
+  return { points, xp: after?.xp ?? 0 };
 }
 
 function publicStudent(s: Student) {
@@ -157,15 +273,22 @@ function publicStudent(s: Student) {
    (Railway Variables) ويضيف دومين الموقع في Authorized JavaScript origins
    في Google Cloud Console. من غيره الواجهة بتقول كده بصراحة ومفيش زرار وهمي.
    التوكن اللي جاي من جوجل بيتحقق منه على السيرفر بتوقيع جوجل نفسه (JWKS). */
-/* Client ID بيتحفظ من لوحة تحكم الإدارة (app_settings) عشان يشتغل في أي نسخة،
-   ونسخة Railway بتقراه كمان من GOOGLE_CLIENT_ID في متغيرات البيئة. */
+/* Client ID بتاع مشروع Google Cloud بتاع المنصة (maarifa) — ده معرّف
+   عام مش سر، وبيظهر في المتصفح أصلًا. محطوط كقيمة افتراضية عشان زرار
+   تسجيل جوجل يظهر ويشتغل على طول في أي نسخة من غير إعداد إضافي.
+   لوحة تحكم الإدارة تقدر تغيّره أو تفضّيه (app_settings) وده بيغلّب
+   القيمة الافتراضية. الدومين لازم يكون مضاف في Authorized JavaScript
+   origins في Google Cloud Console عشان جوجل تقبل تسجيل الدخول منه. */
+const DEFAULT_GOOGLE_CLIENT_ID =
+  "810449536478-bbf5qqdh7h4jcqng8qo49khuuofr8og7.apps.googleusercontent.com";
+
 async function googleClientId(ctx: Ctx): Promise<string> {
   const db = ctx.db<typeof schema>();
   const [row] = await db.select().from(schema.appSettings)
     .where(eq(schema.appSettings.key, "google_client_id"));
-  const saved = (row?.value ?? "").trim();
-  if (saved) return saved;
-  return (process.env.GOOGLE_CLIENT_ID ?? "").trim();
+  if (row) return row.value.trim();
+  const fromEnv = (process.env.GOOGLE_CLIENT_ID ?? "").trim();
+  return fromEnv || DEFAULT_GOOGLE_CLIENT_ID;
 }
 
 interface GoogleProfile { sub: string; email: string; name: string; picture: string }
@@ -738,21 +861,20 @@ export const Actions = {
   }),
 
   submitAttempt: defineAction({
-    description: "حفظ محاولة حل نموذج أو امتحان تدريبي مع التصحيح على الخادم وتسجيل الأخطاء في دفتر الأخطاء ومنح XP.",
+    description: "تسليم محاولة نموذج رسمي أو امتحان AI تدريبي: التصحيح والتحقق من استحقاق XP على الخادم من بياناته، من غير اعتماد على أي أرقام من العميل، والنقاط على التحسّن فقط.",
     request: z.object({
       token: tokenArg,
-      kind: z.enum(["model", "ai_exam", "lesson_quiz"]),
-      subject: z.string().max(30),
-      ref: z.string().max(60),
-      title: z.string().max(160),
+      kind: z.enum(["model", "ai_exam"]),
+      subject: z.string().max(30).default(""),
+      ref: z.string().max(60).default(""),
+      title: z.string().max(160).default(""),
+      examId: z.number().int().min(0).default(0),
       answers: z.array(z.object({
         num: z.string().max(20),
         chosen: z.number().int().min(-1).max(10).default(-1),
         selfGrade: z.enum(["correct", "partial", "wrong", ""]).default(""),
       })).max(120),
       elapsedSeconds: z.number().int().min(0).max(86400).default(0),
-      clientTotal: z.number().int().min(0).max(200).default(0),
-      clientCorrect: z.number().int().min(0).max(200).default(0),
       mistakes: z.array(z.object({
         question: z.string().max(2000), correctAnswer: z.string().max(2000),
         myAnswer: z.string().max(500),
@@ -764,45 +886,96 @@ export const Actions = {
     }),
     async handler(ctx, args) {
       const student = await authStudent(ctx, args.token);
-      let total = args.clientTotal, correct = args.clientCorrect;
-      if (args.kind === "model") {
-        const items = normalizeModel(args.subject, Number(args.ref) || 0)
-          .filter((i) => i.type === "question");
-        total = 0; correct = 0;
-        const byNum = new Map(args.answers.map((a) => [a.num, a]));
-        for (const q of items) {
-          if (q.type !== "question") continue;
-          const a = byNum.get(q.num);
-          if (!a) continue;
-          if (q.options && q.correct >= 0) {
-            total++; if (a.chosen === q.correct) correct++;
-          } else if (a.selfGrade) {
-            total++; if (a.selfGrade === "correct") correct++;
-            else if (a.selfGrade === "partial") correct += 0.5;
-          }
-        }
-        correct = Math.round(correct);
-      }
-      const scorePct = total > 0 ? Math.round((correct / total) * 100) : 0;
-      const xpEarned = correct * 2 + (total > 0 ? 20 : 0);
       const db = ctx.db<typeof schema>();
+      const writtenByQuestion = new Map(
+        args.mistakes.map((m) => [m.question, m.myAnswer]));
+      let total = 0, correct = 0, xpEarned = 0;
+      let subject = args.subject, ref = args.ref, title = args.title;
+      let mistakes: { question: string; correctAnswer: string; myAnswer: string }[] = [];
+
+      if (args.kind === "model") {
+        const meta = MODELS.subjects.find((x) => x.id === args.subject);
+        const index = Number(args.ref);
+        if (!meta || !Number.isInteger(index) || index < 0 ||
+            index >= (MODELS.models[args.subject]?.length ?? 0))
+          throw new Error("النموذج مش موجود.");
+        const g = gradeModelAnswers(args.subject, index, args.answers, writtenByQuestion);
+        if (g.answered === 0) throw new Error("جاوب على سؤال واحد على الأقل قبل التسليم.");
+        total = g.total; correct = g.correct; mistakes = g.mistakes;
+        title = `${meta.name} — النموذج ${index + 1}`;
+        xpEarned = await awardModelXp(ctx, student.id, args.subject, index, g);
+      } else {
+        /* امتحان AI: الأسئلة والإجابات الصحيحة من السيرفر، وبيتسلم مرة واحدة */
+        const [exam] = await db.select().from(schema.aiExams).where(and(
+          eq(schema.aiExams.id, args.examId),
+          eq(schema.aiExams.studentId, student.id)));
+        if (!exam) throw new Error("الامتحان مش موجود، ولّد امتحان جديد.");
+        if (exam.submittedAt) throw new Error("الامتحان ده اتسلم قبل كده.");
+        const questions = JSON.parse(exam.questions) as {
+          type: string; text: string; options: string[];
+          correct: number; answer: string;
+        }[];
+        const byNum = new Map(args.answers.map((a) => [a.num, a]));
+        let mcqCorrect = 0, answered = 0;
+        questions.forEach((q, i) => {
+          const a = byNum.get(String(i));
+          if (!a) return;
+          if (q.options.length > 0 && q.correct >= 0) {
+            if (a.chosen < 0) return;
+            answered++; total++;
+            if (a.chosen === q.correct) { correct++; mcqCorrect++; }
+            else mistakes.push({
+              question: q.text,
+              correctAnswer: q.options[q.correct] ?? q.answer,
+              myAnswer: q.options[a.chosen] ?? "",
+            });
+          } else if (a.selfGrade) {
+            answered++; total++;
+            if (a.selfGrade === "correct") correct++;
+            else {
+              if (a.selfGrade === "partial") correct += 0.5;
+              mistakes.push({
+                question: q.text, correctAnswer: q.answer,
+                myAnswer: writtenByQuestion.get(q.text) ?? "",
+              });
+            }
+          }
+        });
+        if (answered === 0) throw new Error("جاوب على سؤال واحد على الأقل قبل التسليم.");
+        correct = Math.round(correct);
+        const claimed = await db.update(schema.aiExams)
+          .set({ submittedAt: new Date() })
+          .where(and(
+            eq(schema.aiExams.id, exam.id),
+            sql`${schema.aiExams.submittedAt} IS NULL`))
+          .returning({ id: schema.aiExams.id });
+        if (!claimed.length) throw new Error("الامتحان ده اتسلم قبل كده.");
+        subject = exam.subject; ref = exam.topic || "عام";
+        title = `امتحان تدريبي AI — ${exam.subject}${exam.topic ? ` (${exam.topic})` : ""}`;
+        const wanted = mcqCorrect * 2 +
+          (answered >= Math.ceil(questions.length / 2) ? 20 : 0);
+        const remainingCap = Math.max(0, 120 - await xpRecent(ctx, student.id, "ai_exam"));
+        xpEarned = await awardXp(ctx, student.id, "ai_exam",
+          `exam:${exam.id}`, Math.min(wanted, remainingCap));
+      }
+
+      const scorePct = total > 0 ? Math.round((correct / total) * 100) : 0;
       await db.insert(schema.attempts).values({
-        studentId: student.id, kind: args.kind, subject: args.subject, ref: args.ref,
-        title: args.title, total, correct, scorePct, xpEarned,
+        studentId: student.id, kind: args.kind, subject, ref,
+        title, total, correct, scorePct, xpEarned,
       });
-      for (const m of args.mistakes.slice(0, 40)) {
+      for (const m of mistakes.slice(0, 40)) {
         await db.insert(schema.mistakes).values({
-          studentId: student.id, subject: args.subject, ref: args.ref,
+          studentId: student.id, subject, ref,
           question: m.question, correctAnswer: m.correctAnswer, myAnswer: m.myAnswer,
         });
       }
-      await addXp(ctx, student.id, xpEarned);
       /* حل سريع مستحيل: أقل من ثانيتين للسؤال في محاولة كبيرة */
       let cheatPenalty = 0;
       let cheatWarning = "";
       if (total >= 10 && args.elapsedSeconds > 0 && args.elapsedSeconds < total * 2) {
         const pen = await applyCheatPenalty(ctx, student.id, "too_fast",
-          `حل ${total} سؤال في ${args.elapsedSeconds} ثانية`, args.title);
+          `حل ${total} سؤال في ${args.elapsedSeconds} ثانية`, title);
         cheatPenalty = pen.points;
         cheatWarning = `تحذير غش: الحل كان أسرع من الممكن (${total} سؤال في ${args.elapsedSeconds} ثانية)، فاتخصم ${pen.points} نقطة من نقاطك واتسجل في سجل الخصم.`;
       }
@@ -895,20 +1068,16 @@ export const Actions = {
       const daily = dailyChallenge();
       if (!daily) throw new Error("مفيش تحدي النهاردة.");
       const db = ctx.db<typeof schema>();
-      const prev = await db.select().from(schema.attempts).where(and(
-        eq(schema.attempts.studentId, student.id),
-        eq(schema.attempts.kind, "daily"),
-        eq(schema.attempts.ref, todayCairo())));
       const isCorrect = args.chosen === daily.correct;
-      let xpEarned = 0;
-      if (!prev.length) {
-        xpEarned = isCorrect ? 15 : 3;
+      /* دفتر النقاط هو الحكم: مرة واحدة في اليوم حتى مع طلبات متوازية */
+      const xpEarned = await awardXp(ctx, student.id, "daily", todayCairo(),
+        isCorrect ? 15 : 3);
+      if (xpEarned > 0) {
         await db.insert(schema.attempts).values({
           studentId: student.id, kind: "daily", subject: daily.subject, ref: todayCairo(),
           title: `تحدي اليوم — ${daily.subjectName}`, total: 1,
           correct: isCorrect ? 1 : 0, scorePct: isCorrect ? 100 : 0, xpEarned,
         });
-        await addXp(ctx, student.id, xpEarned);
       }
       ctx.invalidateQueries();
       return { correct: isCorrect, correctIndex: daily.correct, answer: daily.answer, xpEarned };
@@ -999,17 +1168,19 @@ export const Actions = {
     async handler(ctx, args) {
       const student = await authStudent(ctx, args.token);
       const db = ctx.db<typeof schema>();
+      const validLesson = CURRICULUM.some((sub) =>
+        sub.term1.some((u) => u.lessons.some((l) => l.key === args.lessonKey)));
+      if (!validLesson) throw new Error("الدرس مش موجود في المنهج.");
       let xpEarned = 0;
       if (args.done) {
         const [existing] = await db.select().from(schema.lessonProgress).where(and(
           eq(schema.lessonProgress.studentId, student.id),
           eq(schema.lessonProgress.lessonKey, args.lessonKey)));
-        if (!existing) {
+        if (!existing)
           await db.insert(schema.lessonProgress)
             .values({ studentId: student.id, lessonKey: args.lessonKey });
-          xpEarned = 10;
-          await addXp(ctx, student.id, xpEarned);
-        }
+        /* مرة واحدة في العمر لكل درس، حتى لو ألغى الإكمال وكمّل تاني */
+        xpEarned = await awardXp(ctx, student.id, "lesson", args.lessonKey, 10);
       } else {
         await db.delete(schema.lessonProgress).where(and(
           eq(schema.lessonProgress.studentId, student.id),
@@ -1068,7 +1239,9 @@ export const Actions = {
       if (!task) throw new Error("المهمة مش موجودة.");
       await db.update(schema.tasks).set({ done: args.done ? 1 : 0 })
         .where(eq(schema.tasks.id, args.id));
-      if (args.done && task.done === 0) await addXp(ctx, student.id, 5);
+      if (args.done && task.done === 0 &&
+          await xpRecent(ctx, student.id, "task") < 30)
+        await awardXp(ctx, student.id, "task", `task:${task.id}`, 5);
       ctx.invalidateQueries();
       return { ok: true };
     },
@@ -1277,7 +1450,9 @@ export const Actions = {
         .format(new Date(Date.now() + days * 86400000));
       await db.update(schema.flashcards).set({ box, dueDate: due })
         .where(eq(schema.flashcards.id, args.id));
-      if (args.knew) await addXp(ctx, student.id, 1);
+      if (args.knew && card.dueDate <= todayCairo() && box > card.box &&
+          await xpRecent(ctx, student.id, "flashcard") < 20)
+        await awardXp(ctx, student.id, "flashcard", `card:${card.id}:box:${box}`, 1);
       ctx.invalidateQueries();
       return { ok: true, box, dueDate: due };
     },
@@ -1440,6 +1615,7 @@ export const Actions = {
       qtype: z.enum(["mixed", "mcq", "truefalse", "complete", "essay"]).default("mixed"),
     }),
     response: z.object({
+      examId: z.number(),
       questions: z.array(z.object({
         type: z.string(), text: z.string(), options: z.array(z.string()),
         correct: z.number(), answer: z.string(), explanation: z.string(),
@@ -1464,7 +1640,12 @@ export const Actions = {
           }),
           timeout_secs: 180,
         });
-      return { questions: result.questions.slice(0, args.count), remaining };
+      const questions = result.questions.slice(0, args.count);
+      const [row] = await ctx.db<typeof schema>().insert(schema.aiExams).values({
+        studentId: student.id, subject: args.subject, topic: args.topic,
+        questions: JSON.stringify(questions),
+      }).returning({ id: schema.aiExams.id });
+      return { examId: row?.id ?? 0, questions, remaining };
     },
   }),
 
@@ -1748,45 +1929,43 @@ export const Actions = {
         eq(schema.challengeParticipants.studentId, student.id)));
       if (!me) throw new Error("انت مش مشارك في التحدي ده.");
       if (me.finishedAt) throw new Error("انت سلّمت التحدي ده قبل كده.");
-      const items = normalizeModel(challenge.subject, challenge.modelIndex)
-        .filter((i) => i.type === "question");
-      const byNum = new Map(args.answers.map((a) => [a.num, a]));
-      let total = 0, correct = 0;
-      for (const q of items) {
-        if (q.type !== "question") continue;
-        const a = byNum.get(q.num);
-        if (!a) continue;
-        if (q.options && q.correct >= 0) {
-          if (a.chosen < 0) continue;
-          total++; if (a.chosen === q.correct) correct++;
-        } else if (a.selfGrade) {
-          total++;
-          if (a.selfGrade === "correct") correct++;
-          else if (a.selfGrade === "partial") correct += 0.5;
-        }
-      }
-      if (total === 0) throw new Error("جاوب على سؤال واحد على الأقل قبل التسليم.");
-      correct = Math.round(correct);
+      const g = gradeModelAnswers(
+        challenge.subject, challenge.modelIndex, args.answers, new Map());
+      if (g.answered === 0) throw new Error("جاوب على سؤال واحد على الأقل قبل التسليم.");
+      const total = g.total, correct = g.correct;
       const scorePct = Math.round((correct / total) * 100);
-      const xpEarned = correct * 2 + 20;
-      await db.update(schema.challengeParticipants).set({
+      /* التسليم مرة واحدة حتى مع طلبات متوازية: التحديث مشروط بعدم التسليم */
+      const claimed = await db.update(schema.challengeParticipants).set({
         total, correct, scorePct, finishedAt: new Date(),
-      }).where(eq(schema.challengeParticipants.id, me.id));
+      }).where(and(
+        eq(schema.challengeParticipants.id, me.id),
+        sql`${schema.challengeParticipants.finishedAt} IS NULL`))
+        .returning({ id: schema.challengeParticipants.id });
+      if (!claimed.length) throw new Error("انت سلّمت التحدي ده قبل كده.");
+      /* نفس استحقاق النموذج: نقاط على التحسّن بس، فالتحديات المتكررة
+         على نفس النموذج ما بتولّدش نقاط جديدة */
+      const xpEarned = await awardModelXp(
+        ctx, student.id, challenge.subject, challenge.modelIndex, g);
       await db.insert(schema.attempts).values({
         studentId: student.id, kind: "challenge", subject: challenge.subject,
         ref: String(challenge.modelIndex),
-        title: `تحدي صديق — ${MODELS.subjects.find((s) => s.id === challenge.subject)?.name ?? ""} النموذج ${challenge.modelIndex + 1}`,
+        title: `تحدي صديق — ${MODELS.subjects.find((x) => x.id === challenge.subject)?.name ?? ""} النموذج ${challenge.modelIndex + 1}`,
         total, correct, scorePct, xpEarned,
       });
-      await addXp(ctx, student.id, xpEarned);
-      /* مكافأة الفائز مرة واحدة لما الطرفين يخلّصوا */
+      /* مكافأة الفائز مرة واحدة لما الكل يخلّص، وبدفتر النقاط */
       const view = await challengeView(ctx, challenge, student.id);
-      if (view.status === "done" && challenge.bonusAwarded === 0) {
-        await db.update(schema.challenges).set({ bonusAwarded: 1 })
-          .where(eq(schema.challenges.id, challenge.id));
-        if (!view.draw && view.winnerNames.length === 1) {
-          const winner = view.participants.find((p) => p.displayName === view.winnerNames[0]);
-          if (winner) await addXp(ctx, winner.studentId, 30);
+      if (view.status === "done") {
+        const bonusClaimed = await db.update(schema.challenges)
+          .set({ bonusAwarded: 1 })
+          .where(and(
+            eq(schema.challenges.id, challenge.id),
+            eq(schema.challenges.bonusAwarded, 0)))
+          .returning({ id: schema.challenges.id });
+        if (bonusClaimed.length && !view.draw && view.winnerNames.length === 1) {
+          const winner = view.participants.find((x) => x.displayName === view.winnerNames[0]);
+          if (winner)
+            await awardXp(ctx, winner.studentId, "challenge-win",
+              `challenge:${challenge.id}`, 30);
         }
       }
       ctx.invalidateQueries();
@@ -1913,23 +2092,29 @@ export const Actions = {
     description: "تعليم درس في الأكاديمية أو مسار برمجة كمكتمل ومنح XP أول مرة.",
     request: z.object({
       token: tokenArg, courseKey: z.string().max(60), lessonKey: z.string().max(60),
+      quizChoice: z.number().int().min(-1).max(10).default(-1),
     }),
     response: z.object({ ok: z.boolean(), xpEarned: z.number() }),
     async handler(ctx, args) {
       const student = await authStudent(ctx, args.token);
       const db = ctx.db<typeof schema>();
+      /* الدرس لازم يكون حقيقي في سجل السيرفر، وإجابة سؤاله صح عنده */
+      const course = ACADEMY_REGISTRY[args.courseKey];
+      const quizCorrect = course?.lessons[args.lessonKey];
+      if (!course || quizCorrect === undefined)
+        throw new Error("الدرس مش موجود.");
+      if (args.quizChoice !== quizCorrect)
+        throw new Error("جاوب سؤال الدرس صح الأول عشان يتحسب مكتمل.");
       const [existing] = await db.select().from(schema.academyProgress).where(and(
         eq(schema.academyProgress.studentId, student.id),
         eq(schema.academyProgress.courseKey, args.courseKey),
         eq(schema.academyProgress.lessonKey, args.lessonKey)));
-      let xpEarned = 0;
-      if (!existing) {
+      if (!existing)
         await db.insert(schema.academyProgress).values({
           studentId: student.id, courseKey: args.courseKey, lessonKey: args.lessonKey,
         });
-        xpEarned = 15;
-        await addXp(ctx, student.id, xpEarned);
-      }
+      const xpEarned = await awardXp(ctx, student.id, "academy",
+        `${args.courseKey}:${args.lessonKey}`, 15);
       ctx.invalidateQueries();
       return { ok: true, xpEarned };
     },
@@ -1946,11 +2131,15 @@ export const Actions = {
     async handler(ctx, args) {
       const student = await authStudent(ctx, args.token);
       const db = ctx.db<typeof schema>();
+      const course = ACADEMY_REGISTRY[args.courseKey];
+      if (!course) throw new Error("الكورس مش موجود.");
+      const lessonKeys = Object.keys(course.lessons);
       const rows = await db.select().from(schema.academyProgress).where(and(
         eq(schema.academyProgress.studentId, student.id),
         eq(schema.academyProgress.courseKey, args.courseKey)));
-      if (rows.length < args.totalLessons)
-        throw new Error(`لسه ما خلّصتش الكورس: ${rows.length} من ${args.totalLessons} درس.`);
+      const doneReal = rows.filter((r) => lessonKeys.includes(r.lessonKey)).length;
+      if (doneReal < lessonKeys.length)
+        throw new Error(`لسه ما خلّصتش الكورس: ${doneReal} من ${lessonKeys.length} درس.`);
       const [existing] = await db.select().from(schema.academyCertificates).where(and(
         eq(schema.academyCertificates.studentId, student.id),
         eq(schema.academyCertificates.courseKey, args.courseKey)));
@@ -1961,36 +2150,81 @@ export const Actions = {
       const code = `MA3REFA-${rand(4).toUpperCase()}`;
       const [row] = await db.insert(schema.academyCertificates).values({
         studentId: student.id, courseKey: args.courseKey,
-        courseTitle: args.courseTitle, code,
+        courseTitle: course.title, code,
       }).returning();
-      await addXp(ctx, student.id, 100);
+      await awardXp(ctx, student.id, "certificate", args.courseKey, 100);
       ctx.invalidateQueries();
       return {
-        code, courseTitle: args.courseTitle,
+        code, courseTitle: course.title,
         createdAt: (row?.createdAt ?? new Date()).toISOString(),
       };
     },
   }),
 
-  logFocusSession: defineAction({
-    description: "تسجيل جلسة تركيز منتهية في سجل الطالب ومنح XP.",
+  startFocusSession: defineAction({
+    description: "بدء جلسة تركيز على الخادم: بيحفظ وقت البداية والمدة المخططة عشان التسجيل بعدها يتحقق من الوقت الفعلي.",
     request: z.object({
       token: tokenArg, goal: z.string().max(200).default(""),
-      minutes: z.number().int().min(1).max(600),
+      minutes: z.number().int().min(1).max(180),
     }),
-    response: z.object({ ok: z.boolean(), xpEarned: z.number(), totalMinutes: z.number() }),
+    response: z.object({ sessionId: z.number(), plannedMinutes: z.number() }),
     async handler(ctx, args) {
       const student = await authStudent(ctx, args.token);
       const db = ctx.db<typeof schema>();
-      await db.insert(schema.focusSessions).values({
-        studentId: student.id, goal: args.goal, minutes: args.minutes,
-      });
-      const xpEarned = Math.min(50, Math.max(5, Math.round(args.minutes / 2)));
-      await addXp(ctx, student.id, xpEarned);
-      const rows = await db.select().from(schema.focusSessions)
-        .where(eq(schema.focusSessions.studentId, student.id));
+      /* جلسة واحدة شغالة بس: أي جلسة قديمة ما اتسجلتش بتتلغي */
+      await db.delete(schema.focusSessions).where(and(
+        eq(schema.focusSessions.studentId, student.id),
+        eq(schema.focusSessions.logged, 0)));
+      const [row] = await db.insert(schema.focusSessions).values({
+        studentId: student.id, goal: args.goal, minutes: 0,
+        plannedMinutes: args.minutes, startedAtMs: Date.now(), logged: 0,
+      }).returning({ id: schema.focusSessions.id });
       ctx.invalidateQueries();
-      return { ok: true, xpEarned, totalMinutes: rows.reduce((n, r) => n + r.minutes, 0) };
+      return { sessionId: row?.id ?? 0, plannedMinutes: args.minutes };
+    },
+  }),
+
+  logFocusSession: defineAction({
+    description: "تسجيل جلسة تركيز بدأت على الخادم: الدقائق المحسوبة من وقت الخادم الفعلي وبحد أقصى المدة المخططة، وXP مرة واحدة وبحد يومي.",
+    request: z.object({
+      token: tokenArg, sessionId: z.number().int().min(1),
+    }),
+    response: z.object({
+      ok: z.boolean(), xpEarned: z.number(), creditedMinutes: z.number(),
+      totalMinutes: z.number(),
+    }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const [session] = await db.select().from(schema.focusSessions).where(and(
+        eq(schema.focusSessions.id, args.sessionId),
+        eq(schema.focusSessions.studentId, student.id)));
+      if (!session || session.logged === 1 || session.startedAtMs === 0)
+        throw new Error("الجلسة مش موجودة أو اتسجلت قبل كده.");
+      const elapsedMinutes = Math.floor((Date.now() - session.startedAtMs) / 60000);
+      const creditedMinutes = Math.min(session.plannedMinutes, elapsedMinutes);
+      if (creditedMinutes < 1)
+        throw new Error("لسه بدري على تسجيل الجلسة، كمّل دقيقة تركيز على الأقل.");
+      const claimed = await db.update(schema.focusSessions)
+        .set({ minutes: creditedMinutes, logged: 1 })
+        .where(and(
+          eq(schema.focusSessions.id, session.id),
+          eq(schema.focusSessions.logged, 0)))
+        .returning({ id: schema.focusSessions.id });
+      if (!claimed.length) throw new Error("الجلسة اتسجلت قبل كده.");
+      const wanted = Math.min(50, Math.max(5, Math.round(creditedMinutes / 2)));
+      const remainingCap = Math.max(0, 100 - await xpRecent(ctx, student.id, "focus"));
+      const xpEarned = await awardXp(ctx, student.id, "focus",
+        `session:${session.id}`, Math.min(wanted, remainingCap));
+      const rows = await db.select().from(schema.focusSessions)
+        .where(and(
+          eq(schema.focusSessions.studentId, student.id),
+          eq(schema.focusSessions.logged, 1)));
+      ctx.invalidateQueries();
+      return {
+        ok: true, xpEarned, creditedMinutes,
+        totalMinutes: rows.reduce((n, r) => n + r.minutes, 0),
+      };
     },
   }),
 
@@ -2004,7 +2238,9 @@ export const Actions = {
     async handler(ctx, args) {
       const student = await authStudent(ctx, args.token);
       const rows = await ctx.db<typeof schema>().select().from(schema.focusSessions)
-        .where(eq(schema.focusSessions.studentId, student.id))
+        .where(and(
+          eq(schema.focusSessions.studentId, student.id),
+          eq(schema.focusSessions.logged, 1)))
         .orderBy(desc(schema.focusSessions.id)).limit(100);
       const today = todayCairo();
       const dayOf = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(d);
@@ -2280,6 +2516,8 @@ export const Actions = {
         db.delete(schema.focusSessions).where(eq(schema.focusSessions.studentId, id)),
         db.delete(schema.studentSettings).where(eq(schema.studentSettings.studentId, id)),
         db.delete(schema.cheatPenalties).where(eq(schema.cheatPenalties.studentId, id)),
+        db.delete(schema.xpLedger).where(eq(schema.xpLedger.studentId, id)),
+        db.delete(schema.aiExams).where(eq(schema.aiExams.studentId, id)),
         db.delete(schema.students).where(eq(schema.students.id, id)),
       ]);
       ctx.invalidateQueries();
@@ -2410,7 +2648,8 @@ export const Actions = {
         studentId: student.id, title: args.title, category: args.category,
         description: args.description, link: args.link, status: args.status,
       }).returning();
-      await addXp(ctx, student.id, 10);
+      if (row && await xpRecent(ctx, student.id, "project") < 20)
+        await awardXp(ctx, student.id, "project", `project:${row.id}`, 10);
       ctx.invalidateQueries();
       return { id: row?.id ?? 0 };
     },
@@ -2496,10 +2735,16 @@ export const Actions = {
     response: z.object({ id: z.number() }),
     async handler(ctx, args) {
       const student = await authStudent(ctx, args.token);
-      const [row] = await ctx.db<typeof schema>().insert(schema.communityAnswers).values({
+      const db = ctx.db<typeof schema>();
+      const [post] = await db.select().from(schema.communityPosts)
+        .where(eq(schema.communityPosts.id, args.postId));
+      if (!post) throw new Error("السؤال مش موجود.");
+      const [row] = await db.insert(schema.communityAnswers).values({
         postId: args.postId, studentId: student.id, body: args.body,
       }).returning();
-      await addXp(ctx, student.id, 3);
+      if (post.studentId !== student.id &&
+          await xpRecent(ctx, student.id, "community") < 15)
+        await awardXp(ctx, student.id, "community", `post:${args.postId}`, 3);
       ctx.invalidateQueries();
       return { id: row?.id ?? 0 };
     },

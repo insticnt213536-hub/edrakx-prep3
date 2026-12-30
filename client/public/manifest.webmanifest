@@ -6,6 +6,6 @@
   "dir": "rtl",
   "display": "standalone",
   "start_url": "/",
-  "background_color": "#071633",
-  "theme_color": "#071633"
+  "background_color": "#fdf6ea",
+  "theme_color": "#fdf6ea"
 }

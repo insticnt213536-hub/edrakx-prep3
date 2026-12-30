@@ -32,17 +32,19 @@ export function FocusMode() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const endRef = useRef(0);
+  const sessionRef = useRef(0);
   const stats = useQuery({
     queryKey: ["focus", token],
     queryFn: () => api.getFocusStats({ token: token ?? undefined }),
     enabled: !!token,
   });
   const log = useMutation({
-    mutationFn: (mins: number) => api.logFocusSession({
-      token: token ?? undefined, goal: goal.trim(), minutes: mins,
+    mutationFn: () => api.logFocusSession({
+      token: token ?? undefined, sessionId: sessionRef.current,
     }),
     onSuccess: (r) => {
-      setNotice(`جلسة اتسجلت وكسبت ${arNum(r.xpEarned)} XP. إجمالي تركيزك ${arNum(r.totalMinutes)} دقيقة.`);
+      sessionRef.current = 0;
+      setNotice(`جلسة اتسجلت (${arNum(r.creditedMinutes)} دقيقة) وكسبت ${arNum(r.xpEarned)} XP. إجمالي تركيزك ${arNum(r.totalMinutes)} دقيقة.`);
       queryClient.invalidateQueries({ queryKey: ["focus"] });
       queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
@@ -57,19 +59,29 @@ export function FocusMode() {
       if (remain === 0) {
         setRunning(false);
         setNotice("خلصت الجلسة، أحسنت. خد استراحة قصيرة وارجع.");
-        if (token) log.mutate(minutes);
+        if (token && sessionRef.current) log.mutate();
       }
     }, 500);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
 
+  const startSession = useMutation({
+    mutationFn: () => api.startFocusSession({
+      token: token ?? undefined, goal, minutes,
+    }),
+    onSuccess: (r) => {
+      sessionRef.current = r.sessionId;
+      endRef.current = Date.now() + minutes * 60000;
+      setLeft(minutes * 60);
+      setRunning(true);
+      setNotice(""); setError("");
+    },
+    onError: (e) => setError(errMsg(e)),
+  });
   const start = () => {
     if (!token) { requireAuth({ tab: "focus" }); return; }
-    endRef.current = Date.now() + minutes * 60000;
-    setLeft(minutes * 60);
-    setRunning(true);
-    setNotice(""); setError("");
+    startSession.mutate();
   };
   const mm = String(Math.floor((left ?? minutes * 60) / 60)).padStart(2, "0");
   const ss = String((left ?? minutes * 60) % 60).padStart(2, "0");
@@ -78,7 +90,7 @@ export function FocusMode() {
   return (
     <div>
       <h1 className="flex items-center gap-2 text-2xl font-black">
-        <Icon name="focus" size={28} className="text-[var(--accent)]" /> وضع التركيز
+        <Icon name="focus" size={28} className="text-[var(--accent-strong)]" /> وضع التركيز
       </h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
         جلسة مذاكرة من غير مشتتات: هدف واحد ومؤقّت، وبعدها استراحة. جلستك بتتسجل
@@ -87,13 +99,13 @@ export function FocusMode() {
       <div className="hero-grad mt-4 rounded-3xl px-5 py-8 text-center">
         <p className="text-6xl font-black tabular-nums" dir="ltr" role="timer"
           aria-label={`الوقت المتبقي ${mm} دقيقة و${ss} ثانية`}>{mm}:{ss}</p>
-        <div className="mx-auto mt-4 max-w-md"><ProgressBar pct={pct} color="#22d3ee" /></div>
+        <div className="mx-auto mt-4 max-w-md"><ProgressBar pct={pct} color="var(--accent)" /></div>
         {goal && <p className="mt-3 font-bold">هدف الجلسة: {goal}</p>}
       </div>
       <div className="card mt-4 space-y-3 p-4">
         <div>
           <label className="text-sm font-bold" htmlFor="focus-goal">هدف الجلسة</label>
-          <input {...FIELDS.logFocusSession.goal} id="focus-goal" value={goal} onChange={(e) => setGoal(e.target.value)}
+          <input {...FIELDS.startFocusSession.goal} id="focus-goal" value={goal} onChange={(e) => setGoal(e.target.value)}
             placeholder="مثال: أخلّص درس التيار الكهربي وأحل 5 أسئلة" />
         </div>
         <div>
@@ -120,15 +132,14 @@ export function FocusMode() {
               <button type="button" className="chip flex-1 rounded-2xl px-5 py-3.5 font-black"
                 onClick={() => {
                   setRunning(false);
-                  const done = minutes - Math.ceil((left ?? 0) / 60);
-                  if (done >= 1 && token) log.mutate(done);
+                  if (token && sessionRef.current) log.mutate();
                   setLeft(null);
                 }}>
                 <span className="flex items-center justify-center gap-2"><Icon name="pause" size={19} /> إنهاء وتسجيل الجلسة</span>
               </button>
               <button type="button" className="chip rounded-2xl px-4 py-3.5 font-black"
                 aria-label="إلغاء الجلسة من غير تسجيل"
-                onClick={() => { setRunning(false); setLeft(null); }}>
+                onClick={() => { setRunning(false); setLeft(null); sessionRef.current = 0; }}>
                 <Icon name="reset" size={19} />
               </button>
             </>
@@ -140,7 +151,7 @@ export function FocusMode() {
       </div>
       {stats.data && (
         <>
-          <SectionTitle><Icon name="analytics" size={24} className="text-[var(--accent)]" /> إحصاءات تركيزك</SectionTitle>
+          <SectionTitle><Icon name="analytics" size={24} className="text-[var(--accent-strong)]" /> إحصاءات تركيزك</SectionTitle>
           <div className="grid grid-cols-3 gap-3">
             {[
               ["timer", `${arNum(stats.data.todayMinutes)} دقيقة`, "تركيز النهاردة"],
@@ -148,7 +159,7 @@ export function FocusMode() {
               ["check", arNum(stats.data.sessions), "جلسة منتهية"],
             ].map(([icon, value, label]) => (
               <div key={label} className="card p-4 text-center">
-                <p className="flex justify-center text-[var(--accent)]" aria-hidden><Icon name={icon ?? ""} size={26} /></p>
+                <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name={icon ?? ""} size={26} /></p>
                 <p className="mt-1 font-black">{value}</p>
                 <p className="text-xs font-bold text-[var(--dim)]">{label}</p>
               </div>
@@ -158,7 +169,7 @@ export function FocusMode() {
             <div className="mt-3 space-y-2">
               {stats.data.recent.map((s, i) => (
                 <div key={i} className="card flex items-center gap-3 p-3">
-                  <span className="text-[var(--accent)]" aria-hidden><Icon name="focus" size={20} /></span>
+                  <span className="text-[var(--accent-strong)]" aria-hidden><Icon name="focus" size={20} /></span>
                   <span className="flex-1 font-bold">{s.goal || "جلسة تركيز"}</span>
                   <span className="font-black">{arNum(s.minutes)} دقيقة</span>
                 </div>
@@ -194,7 +205,7 @@ export function Notifications() {
   return (
     <div>
       <h1 className="flex items-center gap-2 text-2xl font-black">
-        <Icon name="bell" size={28} className="text-[var(--accent)]" /> إشعاراتي
+        <Icon name="bell" size={28} className="text-[var(--accent-strong)]" /> إشعاراتي
       </h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
         تنبيهات جوه المنصة من مهامك وبطاقاتك وأخطائك وجدول الامتحانات. تحكّم فيها
@@ -208,7 +219,7 @@ export function Notifications() {
             <button key={n.id} type="button" className="card flex w-full items-start gap-3 p-4 text-start"
               aria-label={`${n.title}: ${n.body}`}
               onClick={() => goFor[n.kind]?.()}>
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
                 <Icon name={iconFor[n.kind] ?? "bell"} size={22} />
               </span>
               <span>
@@ -252,14 +263,14 @@ export function RevisionCenter({ boot }: { boot: Boot }) {
   return (
     <div>
       <h1 className="flex items-center gap-2 text-2xl font-black">
-        <Icon name="revision" size={28} className="text-[var(--accent)]" /> المراجعة الذكية
+        <Icon name="revision" size={28} className="text-[var(--accent-strong)]" /> المراجعة الذكية
       </h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
         مراجعتك مبنية على أدائك الحقيقي: أخطاؤك وبطاقاتك المستحقة أولًا، وبعدها القوانين والنماذج.
       </p>
       {d && (
         <div className="card mt-4 border-s-4 !border-s-[var(--accent)] p-4" role="status">
-          <p className="flex items-center gap-2 font-black"><Icon name="target" size={19} className="text-[var(--accent)]" /> أولوية مراجعتك دلوقتي</p>
+          <p className="flex items-center gap-2 font-black"><Icon name="target" size={19} className="text-[var(--accent-strong)]" /> أولوية مراجعتك دلوقتي</p>
           <p className="mt-1 text-sm leading-7">{d.recommendation}</p>
         </div>
       )}
@@ -267,7 +278,7 @@ export function RevisionCenter({ boot }: { boot: Boot }) {
         {items.map((it) => (
           <button key={it.title} type="button" className="card flex items-center gap-3 p-4 text-start transition hover:-translate-y-0.5"
             aria-label={it.title} onClick={it.go}>
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
               <Icon name={it.icon} size={26} />
             </span>
             <span>
@@ -302,11 +313,11 @@ export function Achievements({ boot }: { boot: Boot }) {
   return (
     <div>
       <h1 className="flex items-center gap-2 text-2xl font-black">
-        <Icon name="trophy" size={28} className="text-[var(--accent)]" /> إنجازاتي
+        <Icon name="trophy" size={28} className="text-[var(--accent-strong)]" /> إنجازاتي
       </h1>
       <div className="hero-grad mt-4 rounded-3xl px-5 py-6">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="flex h-16 w-16 items-center justify-center rounded-3xl bg-white/18" aria-hidden>
+          <span className="flex h-16 w-16 items-center justify-center rounded-3xl on-navy-chip" aria-hidden>
             <Icon name={s.avatar} size={36} />
           </span>
           <div className="flex-1">
@@ -316,10 +327,10 @@ export function Achievements({ boot }: { boot: Boot }) {
           <p className="flex items-center gap-1.5 text-2xl font-black"><Icon name="star" size={26} /> {arNum(s.xp)} XP</p>
         </div>
         <div className="mt-4 flex flex-wrap gap-2 text-sm font-bold">
-          <span className="rounded-full bg-white/18 px-3 py-1.5">نماذج اتحلت: {arNum(d.modelsSolved)}</span>
-          <span className="rounded-full bg-white/18 px-3 py-1.5">دروس أكاديمية: {arNum(d.academyDone)}</span>
-          <span className="rounded-full bg-white/18 px-3 py-1.5">شهادات: {arNum(d.certificates)}</span>
-          <span className="rounded-full bg-white/18 px-3 py-1.5">تركيز: {arNum(d.focusMinutes)} دقيقة</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">نماذج اتحلت: {arNum(d.modelsSolved)}</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">دروس أكاديمية: {arNum(d.academyDone)}</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">شهادات: {arNum(d.certificates)}</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">تركيز: {arNum(d.focusMinutes)} دقيقة</span>
         </div>
       </div>
       <SubTabs label="أقسام الإنجازات" value={tab} onChange={setTab} tabs={[
@@ -332,7 +343,7 @@ export function Achievements({ boot }: { boot: Boot }) {
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {d.badges.map((b) => (
             <div key={b.id} className={`card p-4 text-center ${b.earned ? "" : "opacity-55"}`}>
-              <p className="flex justify-center text-[var(--accent)]" aria-hidden>
+              <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden>
                 <Icon name={b.earned ? b.icon : "lock"} size={40} />
               </p>
               <p className="mt-2 font-black">{b.title}</p>
@@ -355,7 +366,7 @@ export function Achievements({ boot }: { boot: Boot }) {
                 ["star", `${arNum(weekly.data.xp)} XP`, "نقاط كسبتها"],
               ].map(([icon, value, label]) => (
                 <div key={label} className="card p-4 text-center">
-                  <p className="flex justify-center text-[var(--accent)]" aria-hidden><Icon name={icon ?? ""} size={26} /></p>
+                  <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name={icon ?? ""} size={26} /></p>
                   <p className="mt-1 text-xl font-black">{value}</p>
                   <p className="text-xs font-bold text-[var(--dim)]">{label}</p>
                 </div>
@@ -405,15 +416,15 @@ export function Achievements({ boot }: { boot: Boot }) {
                   <div key={row.rank}
                     className={`card flex items-center gap-3 p-3 ${row.isMe ? "border-2 !border-[var(--accent)]" : ""}`}>
                     <span className={`flex h-10 w-10 items-center justify-center rounded-full font-black ${
-                      row.rank === 1 ? "bg-amber-300 text-amber-900"
-                      : row.rank === 2 ? "bg-slate-200 text-slate-700"
-                      : row.rank === 3 ? "bg-amber-600 text-white" : "bg-[var(--surface2)]"}`}>
+                      row.rank === 1 ? "bg-[var(--accent-light)] text-[var(--on-accent)]"
+                      : row.rank === 2 ? "bg-[var(--surface2)] text-[var(--dim)]"
+                      : row.rank === 3 ? "bg-[var(--accent-dark)] text-[var(--on-accent)]" : "bg-[var(--surface2)]"}`}>
                       {arNum(row.rank)}
                     </span>
-                    <span className="text-[var(--accent)]" aria-hidden><Icon name={row.avatar} size={24} /></span>
+                    <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={row.avatar} size={24} /></span>
                     <span className="flex-1 font-bold">{row.displayName}{row.isMe ? " (إنت)" : ""}</span>
                     <span className="text-sm text-[var(--dim)]">مستوى {arNum(row.level)}</span>
-                    <span className="flex items-center gap-1 font-black text-[var(--accent)]">
+                    <span className="flex items-center gap-1 font-black text-[var(--accent-strong)]">
                       <Icon name="star" size={16} /> {arNum(row.xp)} XP
                     </span>
                   </div>
@@ -472,7 +483,7 @@ export function SettingsPage({ boot, onSettings }: {
   boot: Boot;
   onSettings: (s: { fontScale: number; lang: string }) => void;
 }) {
-  const { token, setToken, nav } = useApp();
+  const { token, setToken, nav, theme, setTheme } = useApp();
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -534,12 +545,26 @@ export function SettingsPage({ boot, onSettings }: {
   return (
     <div>
       <h1 className="flex items-center gap-2 text-2xl font-black">
-        <Icon name="settings" size={28} className="text-[var(--accent)]" /> الإعدادات
+        <Icon name="settings" size={28} className="text-[var(--accent-strong)]" /> الإعدادات
       </h1>
       <ErrorNote message={error} />
       {notice && <p className="mt-3 rounded-xl bg-[var(--surface2)] px-4 py-3 font-bold" role="status">{notice}</p>}
 
-      <SectionTitle><Icon name="type" size={24} className="text-[var(--accent)]" /> الخط واللغة والترم</SectionTitle>
+      <SectionTitle><Icon name="moon" size={24} className="text-[var(--accent-strong)]" /> المظهر</SectionTitle>
+      <div className="card p-4">
+        <p className="text-sm font-bold" id="theme-label">وضع المنصة — اختيارك بيتحفظ على جهازك تلقائيًا</p>
+        <div className="mt-2 flex gap-2" role="group" aria-labelledby="theme-label">
+          {([["light", "الوضع الفاتح", "sun"], ["dark", "الوضع الداكن", "moon"]] as const).map(([v, label, icon]) => (
+            <button key={v} type="button" aria-pressed={theme === v}
+              onClick={() => setTheme(v)}
+              className={`flex items-center gap-2 rounded-full px-4 py-2 font-black ${theme === v ? "btn-grad" : "chip"}`}>
+              <Icon name={icon} size={18} /> {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <SectionTitle><Icon name="type" size={24} className="text-[var(--accent-strong)]" /> الخط واللغة والترم</SectionTitle>
       <div className="card space-y-4 p-4">
         <div>
           <label className="text-sm font-bold" htmlFor="font-scale">
@@ -575,7 +600,7 @@ export function SettingsPage({ boot, onSettings }: {
         </div>
       </div>
 
-      <SectionTitle><Icon name="bell" size={24} className="text-[var(--accent)]" /> الإشعارات داخل المنصة</SectionTitle>
+      <SectionTitle><Icon name="bell" size={24} className="text-[var(--accent-strong)]" /> الإشعارات داخل المنصة</SectionTitle>
       <div className="card divide-y divide-[var(--border)]">
         {toggles.map(([key, title, hint]) => (
           <label key={key} className="flex cursor-pointer items-center gap-3 p-4">
@@ -583,14 +608,14 @@ export function SettingsPage({ boot, onSettings }: {
               <span className="block font-black">{title}</span>
               <span className="block text-sm text-[var(--dim)]">{hint}</span>
             </span>
-            <input type="checkbox" className="h-6 w-6 accent-[#2563eb]"
+            <input type="checkbox" className="h-6 w-6 accent-[var(--accent-dark)]"
               checked={Boolean(s[key])} aria-label={title}
               onChange={(e) => patch({ [key]: e.target.checked })} />
           </label>
         ))}
       </div>
 
-      <SectionTitle><Icon name="shield" size={24} className="text-[var(--accent)]" /> الخصوصية وحسابك</SectionTitle>
+      <SectionTitle><Icon name="shield" size={24} className="text-[var(--accent-strong)]" /> الخصوصية وحسابك</SectionTitle>
       <div className="card space-y-3 p-4">
         <p className="text-sm leading-7">
           المنصة مجانية بالكامل ومن غير باقات مدفوعة، وبتجمع الحد الأدنى من البيانات:
@@ -615,7 +640,7 @@ export function SettingsPage({ boot, onSettings }: {
             <input {...FIELDS.deleteMyAccount.password} id="delete-password" type="password" value={password}
               onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
             <div className="flex gap-2">
-              <button type="button" className="flex-1 rounded-2xl bg-[var(--bad)] px-5 py-3 font-black text-white"
+              <button type="button" className="flex-1 btn-danger rounded-2xl px-5 py-3 font-black"
                 disabled={deleteAccount.isPending || !password}
                 onClick={() => deleteAccount.mutate()}>احذف نهائيًا</button>
               <button type="button" className="chip rounded-2xl px-5 py-3 font-black"

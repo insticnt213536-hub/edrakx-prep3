@@ -75,7 +75,7 @@ export function Planner({ boot }: { boot: Boot }) {
 
   return (
     <div>
-      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="planner" size={28} className="text-[var(--accent)]" /> مخطط المذاكرة</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="planner" size={28} className="text-[var(--accent-strong)]" /> مخطط المذاكرة</h1>
       <SubTabs label="أقسام مخطط المذاكرة" value={tab} onChange={setTab} tabs={[
         { id: "tasks", label: "مهامي", icon: "planner" },
         { id: "plan", label: "خطة ذكية", icon: "bot" },
@@ -83,7 +83,7 @@ export function Planner({ boot }: { boot: Boot }) {
       ]} />
       {tab === "plan" && (<>
       <SectionTitle sub="Ma3refa AI هيعمل لك خطة على حسب الدروس اللي لسه ما خلصتهاش">
-        <Icon name="bot" size={24} className="text-[var(--accent)]" /> خطة ذكية
+        <Icon name="bot" size={24} className="text-[var(--accent-strong)]" /> خطة ذكية
       </SectionTitle>
       <div className="card space-y-3 p-4">
         <div className="grid grid-cols-2 gap-3">
@@ -112,7 +112,7 @@ export function Planner({ boot }: { boot: Boot }) {
       </>)}
 
       {tab === "tasks" && (<>
-      <SectionTitle><Icon name="plus" size={24} className="text-[var(--accent)]" /> مهمة جديدة</SectionTitle>
+      <SectionTitle><Icon name="plus" size={24} className="text-[var(--accent-strong)]" /> مهمة جديدة</SectionTitle>
       <form className="card space-y-3 p-4" onSubmit={(e) => {
         e.preventDefault();
         if (!title.trim()) { setError("اكتب عنوان المهمة."); return; }
@@ -164,7 +164,7 @@ export function Planner({ boot }: { boot: Boot }) {
                 <div className="space-y-2">
                   {items.map((t) => (
                     <div key={t.id} className="card flex items-center gap-3 p-3">
-                      <input type="checkbox" checked={t.done} className="h-6 w-6 shrink-0 accent-[#2563eb]"
+                      <input type="checkbox" checked={t.done} className="h-6 w-6 shrink-0 accent-[var(--accent-dark)]"
                         aria-label={`إكمال مهمة ${t.title}`}
                         onChange={(e) => toggle.mutate({ id: t.id, done: e.target.checked })} />
                       <div className="flex-1">
@@ -203,7 +203,7 @@ function FocusTimer() {
   const ss = String(left % 60).padStart(2, "0");
   return (
     <div>
-      <SectionTitle sub="ركّز في جلسة واحدة، وبعدها خد بريك قصير"><Icon name="target" size={24} className="text-[var(--accent)]" /> مؤقّت التركيز</SectionTitle>
+      <SectionTitle sub="ركّز في جلسة واحدة، وبعدها خد بريك قصير"><Icon name="target" size={24} className="text-[var(--accent-strong)]" /> مؤقّت التركيز</SectionTitle>
       <div className="card p-5 text-center">
         <p className="text-6xl font-black tabular-nums" aria-label={`الوقت المتبقي ${mm}:${ss}`}>{mm}:{ss}</p>
         {left === 0 && <p className="mt-2 font-black text-[var(--good)]">خلصت الجلسة! خد بريك ٥ دقايق</p>}
@@ -253,7 +253,7 @@ export function Analytics({ boot }: { boot: Boot }) {
   const strongest = [...d.subjectProgress].sort((a, b) => b.avgScore - a.avgScore)[0];
   return (
     <div>
-      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="analytics" size={28} className="text-[var(--accent)]" /> تحليلاتي</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="analytics" size={28} className="text-[var(--accent-strong)]" /> تحليلاتي</h1>
       <SubTabs label="أقسام التحليلات" value={tab} onChange={setTab} tabs={[
         { id: "stats", label: "مستواي", icon: "analytics" },
         { id: "badges", label: "شاراتي ولوحة الصدارة", icon: "trophy" },
@@ -272,7 +272,7 @@ export function Analytics({ boot }: { boot: Boot }) {
         ].map(([icon, label, value]) => (
           <div key={label} className="card p-4 text-center">
             <p className="flex items-center justify-center gap-1.5 text-xs font-bold text-[var(--dim)]">
-              <Icon name={icon ?? ""} size={16} className="text-[var(--accent)]" /> {label}
+              <Icon name={icon ?? ""} size={16} className="text-[var(--accent-strong)]" /> {label}
             </p>
             <p className="mt-1 text-2xl font-black">{value}</p>
           </div>
@@ -286,17 +286,17 @@ export function Analytics({ boot }: { boot: Boot }) {
             <div dir="ltr" style={{ height: 260 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={d.subjectProgress.map((s) => ({ name: s.name, score: s.avgScore }))}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} interval={0} angle={-18} textAnchor="end" height={60} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v: number) => [`${v}٪`, "المتوسط"]} />
-                  <Bar dataKey="score" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "var(--dim)" }} interval={0} angle={-18} textAnchor="end" height={60} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--dim)" }} />
+                  <Tooltip formatter={(v: number) => [`${v}٪`, "المتوسط"]} cursor={{ fill: "var(--accent-soft)" }} contentStyle={{ background: "var(--tooltip-bg)", border: "1px solid var(--accent)", borderRadius: 12, color: "var(--tooltip-text)", fontWeight: 800 }} labelStyle={{ color: "var(--orange-300)" }} />
+                  <Bar dataKey="score" fill="var(--accent)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            {strongest && <p className="mt-2 flex items-center gap-2 font-bold"><Icon name="trophy" size={18} className="text-[var(--accent)]" /> أقوى مادة: {strongest.name} ({arNum(strongest.avgScore)}٪)</p>}
+            {strongest && <p className="mt-2 flex items-center gap-2 font-bold"><Icon name="trophy" size={18} className="text-[var(--accent-strong)]" /> أقوى مادة: {strongest.name} ({arNum(strongest.avgScore)}٪)</p>}
             {weakest && weakest.subject !== strongest?.subject && (
-              <p className="flex items-center gap-2 font-bold"><Icon name="target" size={18} className="text-[var(--accent)]" /> محتاجة تركيز: {weakest.name} ({arNum(weakest.avgScore)}٪) — راجع دفتر أخطائك فيها وحل نماذج أكتر.</p>
+              <p className="flex items-center gap-2 font-bold"><Icon name="target" size={18} className="text-[var(--accent-strong)]" /> محتاجة تركيز: {weakest.name} ({arNum(weakest.avgScore)}٪) — راجع دفتر أخطائك فيها وحل نماذج أكتر.</p>
             )}
           </div>
         </>
@@ -309,11 +309,11 @@ export function Analytics({ boot }: { boot: Boot }) {
             <div dir="ltr" style={{ height: 220 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(v: number) => [`${v}٪`, "النتيجة"]} />
-                  <Bar dataKey="score" fill="#06b6d4" radius={[6, 6, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "var(--dim)" }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--dim)" }} />
+                  <Tooltip formatter={(v: number) => [`${v}٪`, "النتيجة"]} cursor={{ fill: "var(--accent-soft)" }} contentStyle={{ background: "var(--tooltip-bg)", border: "1px solid var(--accent)", borderRadius: 12, color: "var(--tooltip-text)", fontWeight: 800 }} labelStyle={{ color: "var(--orange-300)" }} />
+                  <Bar dataKey="score" fill="var(--orange-600)" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -323,18 +323,18 @@ export function Analytics({ boot }: { boot: Boot }) {
 
       </>)}
       {tab === "badges" && (<>
-      <SectionTitle><Icon name="trophy" size={24} className="text-[var(--accent)]" /> شاراتي</SectionTitle>
+      <SectionTitle><Icon name="trophy" size={24} className="text-[var(--accent-strong)]" /> شاراتي</SectionTitle>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {d.badges.map((b) => (
           <div key={b.id} className={`card p-4 text-center ${b.earned ? "" : "opacity-55"}`}>
-            <p className="flex justify-center text-[var(--accent)]" aria-hidden><Icon name={b.earned ? b.icon : "lock"} size={40} /></p>
+            <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name={b.earned ? b.icon : "lock"} size={40} /></p>
             <p className="mt-2 font-black">{b.title}</p>
             <p className="text-xs text-[var(--dim)]">{b.earned ? "اتحققت" : b.hint}</p>
           </div>
         ))}
       </div>
 
-      <SectionTitle sub="الطلاب اللي اختاروا يظهروا هنا بنفسهم"><Icon name="medal" size={24} className="text-[var(--accent)]" /> لوحة الصدارة</SectionTitle>
+      <SectionTitle sub="الطلاب اللي اختاروا يظهروا هنا بنفسهم"><Icon name="medal" size={24} className="text-[var(--accent-strong)]" /> لوحة الصدارة</SectionTitle>
       {boot.leaderboard.length === 0 ? (
         <Empty icon="medal" title="لسه مفيش حد ظاهر في لوحة الصدارة"
           hint="فعّل الظهور من ملفك الشخصي لو عايز تنافس زمايلك." />
@@ -343,10 +343,10 @@ export function Analytics({ boot }: { boot: Boot }) {
           {boot.leaderboard.map((s, i) => (
             <div key={i} className="card flex items-center gap-3 p-3">
               <span className="w-8 text-center text-xl font-black">{arNum(i + 1)}</span>
-              <span className="text-[var(--accent)]" aria-hidden><Icon name={s.avatar} size={24} /></span>
+              <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={s.avatar} size={24} /></span>
               <span className="flex-1 font-bold">{s.displayName}</span>
               <span className="text-sm text-[var(--dim)]">مستوى {arNum(s.level)}</span>
-              <span className="font-black text-[var(--accent)]">{arNum(s.xp)} XP</span>
+              <span className="font-black text-[var(--accent-strong)]">{arNum(s.xp)} XP</span>
             </div>
           ))}
         </div>
@@ -409,7 +409,7 @@ export function Library() {
 
   return (
     <div>
-      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="library" size={28} className="text-[var(--accent)]" /> المكتبة الذكية</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="library" size={28} className="text-[var(--accent-strong)]" /> المكتبة الذكية</h1>
       <SubTabs label="أقسام المكتبة" value={tab} onChange={setTab} tabs={[
         { id: "files", label: "ملفاتي", icon: "folder" },
         { id: "notes", label: "ملاحظاتي", icon: "revision" },
@@ -418,17 +418,17 @@ export function Library() {
       {tab === "files" && (<>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <a href="https://moe.gov.eg/ar/prep3" target="_blank" rel="noreferrer" className="card block p-4">
-          <p className="flex items-center gap-2 font-black"><Icon name="landmark" size={20} className="text-[var(--accent)]" /> موقع وزارة التربية والتعليم — الصف الثالث الإعدادي</p>
+          <p className="flex items-center gap-2 font-black"><Icon name="landmark" size={20} className="text-[var(--accent-strong)]" /> موقع وزارة التربية والتعليم — الصف الثالث الإعدادي</p>
           <p className="mt-1 text-sm text-[var(--dim)]">النماذج الاسترشادية والإعلانات الرسمية من مصدرها.</p>
         </a>
         <a href="https://ellibrary.moe.gov.eg" target="_blank" rel="noreferrer" className="card block p-4">
-          <p className="flex items-center gap-2 font-black"><Icon name="book" size={20} className="text-[var(--accent)]" /> المكتبة الإلكترونية للوزارة</p>
+          <p className="flex items-center gap-2 font-black"><Icon name="book" size={20} className="text-[var(--accent-strong)]" /> المكتبة الإلكترونية للوزارة</p>
           <p className="mt-1 text-sm text-[var(--dim)]">كتب الطالب الرسمية بصيغة PDF من الوزارة.</p>
         </a>
       </div>
 
       <SectionTitle sub="ارفع ملخصاتك وملفاتك (PDF أو صور، لحد ١٠ ميجا) وافتحها هنا">
-        <Icon name="folder" size={24} className="text-[var(--accent)]" /> ملفاتي
+        <Icon name="folder" size={24} className="text-[var(--accent-strong)]" /> ملفاتي
       </SectionTitle>
       {!token ? (
         <Empty icon="lock" title="سجّل دخولك عشان ترفع ملفاتك"
@@ -446,7 +446,7 @@ export function Library() {
           <div className="mt-3 space-y-2">
             {(files.data?.files ?? []).map((f) => (
               <div key={f.id} className="card flex items-center gap-3 p-3">
-                <span className="text-[var(--accent)]" aria-hidden><Icon name={f.mime === "application/pdf" ? "mistakes" : "image"} size={26} /></span>
+                <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={f.mime === "application/pdf" ? "mistakes" : "image"} size={26} /></span>
                 <div className="flex-1">
                   <p className="font-bold leading-tight">{f.name}</p>
                   <p className="text-xs text-[var(--dim)]">{arNum(Math.round(f.size / 1024))} كيلوبايت</p>
@@ -492,7 +492,7 @@ export function Library() {
 
       </>)}
       {tab === "notes" && (<>
-      <SectionTitle><Icon name="revision" size={24} className="text-[var(--accent)]" /> ملاحظاتي</SectionTitle>
+      <SectionTitle><Icon name="revision" size={24} className="text-[var(--accent-strong)]" /> ملاحظاتي</SectionTitle>
       {token && (
         <form className="card space-y-3 p-4" onSubmit={(e) => {
           e.preventDefault();
@@ -640,7 +640,7 @@ export function Mistakes() {
   );
   return (
     <div>
-      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="mistakes" size={28} className="text-[var(--accent)]" /> دفتر الأخطاء</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="mistakes" size={28} className="text-[var(--accent-strong)]" /> دفتر الأخطاء</h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
         كل غلطة في النماذج والامتحانات بتتسجل هنا تلقائيًا عشان تراجعها وما تتكررش.
       </p>
@@ -711,7 +711,7 @@ export function Flashcards() {
   const card = due[index % Math.max(due.length, 1)];
   return (
     <div>
-      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="flashcards" size={28} className="text-[var(--accent)]" /> بطاقات المراجعة</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="flashcards" size={28} className="text-[var(--accent-strong)]" /> بطاقات المراجعة</h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
         تكرار متباعد: اللي تعرفه بيبعد ميعاده، واللي تنساه بيرجع بكرة.
         عندك {arNum(cards.data?.cards.length ?? 0)} بطاقة، منها {arNum(due.length)} مستحقة النهاردة.
@@ -733,7 +733,7 @@ export function Flashcards() {
             <button type="button" className="card block w-full p-8 text-center"
               aria-label={flipped ? "إخفاء الإجابة" : "إظهار إجابة البطاقة"}
               onClick={() => setFlipped((f) => !f)}>
-              <p className="text-xs font-black text-[var(--accent)]">
+              <p className="text-xs font-black text-[var(--accent-strong)]">
                 {card.subject || "مراجعة"} — {flipped ? "الإجابة" : "السؤال (دوس عشان تشوف الإجابة)"}
               </p>
               <p className="prose-ai mt-3 text-xl font-black">
@@ -759,7 +759,7 @@ export function Flashcards() {
       </>)}
       <ErrorNote message={error} />
       {tab === "add" && (<>
-      <SectionTitle><Icon name="plus" size={24} className="text-[var(--accent)]" /> بطاقة جديدة</SectionTitle>
+      <SectionTitle><Icon name="plus" size={24} className="text-[var(--accent-strong)]" /> بطاقة جديدة</SectionTitle>
       <form className="card space-y-3 p-4" onSubmit={(e) => {
         e.preventDefault();
         if (!front.trim() || !back.trim()) { setError("اكتب وش البطاقة وضهرها."); return; }
@@ -820,7 +820,7 @@ export function Bookmarks() {
         onClick={() => requireAuth({ tab: "more", section: "bookmarks" })}>تسجيل الدخول</button>} />;
   return (
     <div>
-      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="bookmark" size={28} className="text-[var(--accent)]" /> المحفوظات</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="bookmark" size={28} className="text-[var(--accent-strong)]" /> المحفوظات</h1>
       {bookmarks.isPending ? <Spinner />
         : (bookmarks.data?.bookmarks.length ?? 0) === 0 ? (
           <Empty icon="bookmark" title="مفيش حاجة محفوظة لسه"
@@ -830,7 +830,7 @@ export function Bookmarks() {
         ) : (
           <div className="mt-4 space-y-2">
             {bookmarks.data?.bookmarks.map((b) => (
-              <div key={b.id} className="card flex items-center gap-2 p-4 font-bold"><Icon name="bookmark" size={19} className="text-[var(--accent)]" /> {b.title}</div>
+              <div key={b.id} className="card flex items-center gap-2 p-4 font-bold"><Icon name="bookmark" size={19} className="text-[var(--accent-strong)]" /> {b.title}</div>
             ))}
           </div>
         )}
@@ -859,7 +859,7 @@ export function SmartSearch({ boot: _boot }: { boot: Boot }) {
     : [];
   return (
     <div>
-      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="search" size={28} className="text-[var(--accent)]" /> البحث الذكي</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="search" size={28} className="text-[var(--accent-strong)]" /> البحث الذكي</h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
         دوّر في مواد المنصة، أو في الويب عن شرح ومراجع لمنهج ثالثة إعدادي بروابط مصادرها.
       </p>
@@ -881,7 +881,7 @@ export function SmartSearch({ boot: _boot }: { boot: Boot }) {
             {internal.data?.subjects.map((s) => (
               <button key={s.id} type="button" className="card block w-full p-4 text-start font-bold"
                 onClick={() => nav({ tab: "models", subject: s.id })}>
-                <span className="flex items-center gap-2"><Icon name="models" size={19} className="text-[var(--accent)]" /> نماذج {s.name} الاسترشادية ({arNum(s.models)} نموذجًا)</span>
+                <span className="flex items-center gap-2"><Icon name="models" size={19} className="text-[var(--accent-strong)]" /> نماذج {s.name} الاسترشادية ({arNum(s.models)} نموذجًا)</span>
               </button>
             ))}
             {internal.data?.lessons.map((l) => (
@@ -890,13 +890,13 @@ export function SmartSearch({ boot: _boot }: { boot: Boot }) {
                   tab: "curriculum", subject: l.subjectId, lessonKey: l.lessonKey,
                   lessonTitle: l.lessonTitle, subjectName: l.subjectName,
                 })}>
-                <span className="flex items-center gap-2 font-bold"><Icon name="curriculum" size={19} className="text-[var(--accent)]" /> {l.lessonTitle}</span>
+                <span className="flex items-center gap-2 font-bold"><Icon name="curriculum" size={19} className="text-[var(--accent-strong)]" /> {l.lessonTitle}</span>
                 <span className="text-sm text-[var(--dim)]">درس في {l.subjectName} — الترم الأول</span>
               </button>
             ))}
             {internal.data?.formulas.map((f, i) => (
               <div key={i} className="card p-4">
-                <p className="flex items-center gap-2 font-bold"><Icon name="zap" size={19} className="text-[var(--accent)]" /> {f.name}</p>
+                <p className="flex items-center gap-2 font-bold"><Icon name="zap" size={19} className="text-[var(--accent-strong)]" /> {f.name}</p>
                 <p className="text-sm text-[var(--dim)]">{f.subject}: <span dir="auto">{f.formula}</span></p>
               </div>
             ))}
@@ -906,7 +906,7 @@ export function SmartSearch({ boot: _boot }: { boot: Boot }) {
                   ? { tab: "academy", course: h.key }
                   : { tab: "code", track: h.key })}>
                 <span className="flex items-center gap-2 font-bold">
-                  <Icon name={h.kind === "academy" ? "academy" : "code"} size={19} className="text-[var(--accent)]" /> {h.title}
+                  <Icon name={h.kind === "academy" ? "academy" : "code"} size={19} className="text-[var(--accent-strong)]" /> {h.title}
                 </span>
                 <span className="text-sm text-[var(--dim)]">{h.hint}</span>
               </button>
@@ -974,7 +974,7 @@ export function Profile({ boot }: { boot: Boot }) {
       <div className="hero-grad rounded-3xl px-5 py-6 text-center">
         {student.picture ? (
           <img src={student.picture} alt={`صورة ${student.displayName} من حساب جوجل`}
-            className="mx-auto h-20 w-20 rounded-full object-cover ring-4 ring-white/30" referrerPolicy="no-referrer" />
+            className="mx-auto h-20 w-20 rounded-full object-cover ring-4 ring-[var(--accent)]" referrerPolicy="no-referrer" />
         ) : (
           <p className="flex justify-center" aria-hidden><Icon name={student.avatar} size={64} /></p>
         )}
@@ -988,8 +988,8 @@ export function Profile({ boot }: { boot: Boot }) {
             <span>مستوى {arNum(student.level)}</span>
             <span>{arNum(student.xp)} / {arNum(nextLevelXp)} XP</span>
           </div>
-          <div className="mt-1 h-3 overflow-hidden rounded-full bg-white/25">
-            <div className="h-full rounded-full bg-cyan-300"
+          <div className="mt-1 h-3 overflow-hidden rounded-full bg-[var(--navy-600)]">
+            <div className="h-full rounded-full bg-[var(--accent)]"
               style={{ width: `${Math.min(100, (student.xp / nextLevelXp) * 100)}%` }} />
           </div>
           <p className="mt-2 flex items-center justify-center gap-1.5 text-sm font-bold"><Icon name="flame" size={17} /> سلسلة مذاكرة: {arNum(student.streak)} يوم</p>
@@ -1022,7 +1022,7 @@ export function Profile({ boot }: { boot: Boot }) {
           </select>
         </div>
         <label className="flex cursor-pointer items-center gap-3 font-bold">
-          <input type="checkbox" checked={optIn} className="h-6 w-6 accent-[#2563eb]"
+          <input type="checkbox" checked={optIn} className="h-6 w-6 accent-[var(--accent-dark)]"
             onChange={(e) => setOptIn(e.target.checked)} />
           اظهر اسمي ونقاطي في لوحة الصدارة
         </label>
@@ -1054,9 +1054,6 @@ export function Admin() {
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [lesson, setLesson] = useState({ subject: "science", term: 2, unit: "", title: "", body: "" });
-  const [adminUser, setAdminUser] = useState("");
-  const [adminPass, setAdminPass] = useState("");
-  const [adminBusy, setAdminBusy] = useState(false);
   const stats = useQuery({ queryKey: ["admin"], queryFn: () => api.adminStats({}) });
   const googleConfig = useQuery({
     queryKey: ["google-config"], queryFn: () => api.getGoogleConfig({}),
@@ -1082,59 +1079,11 @@ export function Admin() {
     onError: (e) => setError(errMsg(e)),
   });
   if (stats.isPending) return <Spinner />;
-  if (!stats.data) {
-    return (
-      <div className="mx-auto max-w-md">
-        <h1 className="flex items-center gap-2 text-2xl font-black">
-          <Icon name="admin" size={28} className="text-[var(--accent)]" /> دخول الإدارة
-        </h1>
-        <p className="mt-2 text-sm leading-7 text-[var(--dim)]">
-          القسم ده لصاحب المنصة بس. ادخل باسم مستخدم وكلمة سر الإدارة
-          (ADMIN_USERNAME وADMIN_PASSWORD في متغيرات Railway).
-        </p>
-        <form className="card mt-4 space-y-3 p-4" onSubmit={(e) => {
-          e.preventDefault(); setError(""); setAdminBusy(true);
-          fetch("/api/admin-login", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username: adminUser.trim(), password: adminPass }),
-          }).then(async (r) => {
-            const payload = (await r.json().catch(() => null)) as { token?: string; error?: string } | null;
-            if (!r.ok || !payload?.token) throw new Error(payload?.error || "اسم المستخدم أو كلمة السر غلط.");
-            localStorage.setItem("edrakx-admin-token", payload.token);
-            invalidate("admin", "bootstrap", "google-config");
-            await stats.refetch();
-          }).catch((err) => setError(errMsg(err)))
-            .finally(() => setAdminBusy(false));
-        }}>
-          <div>
-            <label className="text-sm font-bold" htmlFor="admin-username">اسم مستخدم الإدارة</label>
-            <input id="admin-username" value={adminUser} onChange={(e) => setAdminUser(e.target.value)}
-              autoComplete="username" dir="ltr" className="text-left" />
-          </div>
-          <div>
-            <label className="text-sm font-bold" htmlFor="admin-password">كلمة سر الإدارة</label>
-            <input id="admin-password" type="password" value={adminPass}
-              onChange={(e) => setAdminPass(e.target.value)}
-              autoComplete="current-password" dir="ltr" className="text-left" />
-          </div>
-          <ErrorNote message={error} />
-          <button type="submit" className="btn-grad w-full rounded-2xl px-5 py-3 font-black" disabled={adminBusy}>
-            {adminBusy ? "بنأكد…" : "دخول لوحة تحكم الإدارة"}
-          </button>
-        </form>
-      </div>
-    );
-  }
+  if (!stats.data) return <Empty icon="lock" title="القسم ده للإدارة بس" hint={errMsg(stats.error)} />;
   const d = stats.data;
   return (
     <div>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="admin" size={28} className="text-[var(--accent)]" /> لوحة تحكم الإدارة</h1>
-        <button type="button" className="chip px-4 py-2 text-sm font-black"
-          onClick={() => { localStorage.removeItem("edrakx-admin-token"); invalidate("admin", "bootstrap"); void stats.refetch(); }}>
-          خروج الإدارة
-        </button>
-      </div>
+      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="admin" size={28} className="text-[var(--accent-strong)]" /> لوحة تحكم الإدارة</h1>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[["طلاب مسجلين", d.students], ["محاولات حل", d.attempts], ["ملفات مرفوعة", d.files],
           ["تحديات أصدقاء", d.challenges], ["دقائق تركيز", d.focusMinutes],
@@ -1147,7 +1096,7 @@ export function Admin() {
       </div>
       <ErrorNote message={error} />
 
-      <SectionTitle><Icon name="lock" size={24} className="text-[var(--accent)]" /> تسجيل الدخول بجوجل</SectionTitle>
+      <SectionTitle><Icon name="lock" size={24} className="text-[var(--accent-strong)]" /> تسجيل الدخول بجوجل</SectionTitle>
       <form className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); saveGoogle.mutate(); }}>
         <p className="text-sm leading-7 text-[var(--dim)]">
           حط هنا Google Client ID من Google Cloud Console، وضيف دومين الموقع في
@@ -1170,7 +1119,7 @@ export function Admin() {
         </button>
       </form>
 
-      <SectionTitle><Icon name="megaphone" size={24} className="text-[var(--accent)]" /> إعلان جديد للطلاب</SectionTitle>
+      <SectionTitle><Icon name="megaphone" size={24} className="text-[var(--accent-strong)]" /> إعلان جديد للطلاب</SectionTitle>
       <form className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); ann.mutate({ action: "add" }); }}>
         <div>
           <label className="text-sm font-bold" htmlFor="ann-title">عنوان الإعلان</label>
@@ -1197,7 +1146,7 @@ export function Admin() {
       </div>
 
       <SectionTitle sub="لإضافة دروس الترم الثاني عند صدورها رسميًا أو أي درس إضافي">
-        <Icon name="curriculum" size={24} className="text-[var(--accent)]" /> إضافة درس للمنهج
+        <Icon name="curriculum" size={24} className="text-[var(--accent-strong)]" /> إضافة درس للمنهج
       </SectionTitle>
       <form className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); customLesson.mutate({ action: "add" }); }}>
         <div className="grid grid-cols-2 gap-3">

@@ -72,7 +72,7 @@ export function CurriculumHome() {
                 onClick={() => nav({ tab: "curriculum", subject: s.id })}>
                 <div className="flex items-center gap-3">
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl"
-                    style={{ background: `${s.color}22`, color: s.color }} aria-hidden><Icon name={s.icon} size={26} /></span>
+                    style={{ background: `color-mix(in srgb, ${s.color} 14%, transparent)`, color: s.color }} aria-hidden><Icon name={s.icon} size={26} /></span>
                   <div className="flex-1">
                     <p className="font-black">{s.name}</p>
                     <p className="text-xs text-[var(--dim)]">
@@ -80,7 +80,7 @@ export function CurriculumHome() {
                       {s.added ? "" : " — غير مضافة للمجموع"}
                     </p>
                   </div>
-                  <span className="font-black text-[var(--accent)]">
+                  <span className="font-black text-[var(--accent-strong)]">
                     {lessons.length ? arNum(Math.round((done / lessons.length) * 100)) : arNum(0)}٪
                   </span>
                 </div>
@@ -96,7 +96,7 @@ export function CurriculumHome() {
 
       </>)}
       {tab === "formulas" && (<>
-      <SectionTitle sub="أهم القوانين والقواعد في مكان واحد"><Icon name="zap" size={24} className="text-[var(--accent)]" /> مركز القوانين</SectionTitle>
+      <SectionTitle sub="أهم القوانين والقواعد في مكان واحد"><Icon name="zap" size={24} className="text-[var(--accent-strong)]" /> مركز القوانين</SectionTitle>
       <div className="space-y-3">
         {data.formulas.map((f) => (
           <details key={f.subject} className="card p-4">
@@ -140,7 +140,7 @@ export function SubjectCurriculum({ subjectId }: { subjectId: string }) {
         onClick={() => nav({ tab: "curriculum" })}><Icon name="back" size={16} /> كل المواد</button>
       <div className="mt-4 flex items-center gap-3">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl"
-          style={{ background: `${subject.color}22`, color: subject.color }} aria-hidden><Icon name={subject.icon} size={30} /></span>
+          style={{ background: `color-mix(in srgb, ${subject.color} 14%, transparent)`, color: subject.color }} aria-hidden><Icon name={subject.icon} size={30} /></span>
         <div>
           <h1 className="text-2xl font-black">{subject.name}</h1>
           <p className="text-xs text-[var(--dim)]">{subject.source}</p>
@@ -157,7 +157,7 @@ export function SubjectCurriculum({ subjectId }: { subjectId: string }) {
             {u.lessons.map((l) => (
               <div key={l.key} className="card flex items-center gap-3 p-3">
                 <label className="flex cursor-pointer items-center gap-2">
-                  <input type="checkbox" checked={l.done} className="h-6 w-6 accent-[#2563eb]"
+                  <input type="checkbox" checked={l.done} className="h-6 w-6 accent-[var(--accent-dark)]"
                     aria-label={`تعليم درس ${l.title} كمكتمل`}
                     onChange={(e) => {
                       if (!token) { requireAuth({ tab: "curriculum", subject: subjectId }); return; }
@@ -287,7 +287,7 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
       <p className="mt-1 text-sm text-[var(--dim)]">{subjectName} — الترم الأول ٢٠٢٦/٢٠٢٧</p>
       {lesson?.focus && <p className="chip mt-3 inline-block px-3 py-1.5 text-sm font-bold">{lesson.focus}</p>}
       <div className="card mt-4 p-4">
-        <p className="flex items-center gap-2 font-black"><Icon name="target" size={19} className="text-[var(--accent)]" /> أهداف الدرس</p>
+        <p className="flex items-center gap-2 font-black"><Icon name="target" size={19} className="text-[var(--accent-strong)]" /> أهداف الدرس</p>
         <ul className="mt-2 list-inside list-disc space-y-1 text-sm leading-7">
           <li>تفهم الفكرة الرئيسية في «{lessonTitle}» وتقدر تشرحها بكلامك.</li>
           <li>تعرف المصطلحات والتعريفات والقوانين الأساسية في الدرس.</li>
@@ -342,7 +342,7 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
       </div>
 
       <label className="card mt-4 flex cursor-pointer items-center gap-3 p-4 font-bold">
-        <input type="checkbox" className="h-6 w-6 accent-[#2563eb]"
+        <input type="checkbox" className="h-6 w-6 accent-[var(--accent-dark)]"
           checked={lesson?.done ?? false}
           aria-label="تعليم الدرس كمكتمل"
           onChange={(e) => guard(() => toggleDone.mutate(e.target.checked))} />
@@ -353,7 +353,7 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
       {(askAi.isPending || makeCards.isPending) && <Spinner label="Ma3refa AI بيجهّز لك الشرح…" />}
       {aiText && (
         <div className="card mt-5 p-5">
-          <p className="text-xs font-black text-[var(--accent)]">
+          <p className="text-xs font-black text-[var(--accent-strong)]">
             {aiLabel} — مولّد بالذكاء الاصطناعي، راجعه مع كتاب المدرسة
           </p>
           <div className="prose-ai mt-2">{aiText}</div>
@@ -368,7 +368,7 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
       )}
 
       <div className="card mt-5 p-4">
-        <p className="flex items-center gap-2 font-black"><Icon name="gradcap" size={20} className="text-[var(--accent)]" /> Teach Me Back — علّمني إنت</p>
+        <p className="flex items-center gap-2 font-black"><Icon name="gradcap" size={20} className="text-[var(--accent-strong)]" /> Teach Me Back — علّمني إنت</p>
         <p className="mt-1 text-sm text-[var(--dim)]">
           اشرح الدرس بكلامك كأنك بتعلّم صاحبك، وMa3refa AI هيقيّم فهمك ويقولك إيه الناقص.
         </p>
@@ -398,7 +398,7 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
         )}
       </div>
 
-      <SectionTitle sub="بحث حقيقي في يوتيوب عن شرح الدرس — الفيديو بيشتغل بتضمين يوتيوب الرسمي"><Icon name="clapperboard" size={24} className="text-[var(--accent)]" /> فيديوهات شرح</SectionTitle>
+      <SectionTitle sub="بحث حقيقي في يوتيوب عن شرح الدرس — الفيديو بيشتغل بتضمين يوتيوب الرسمي"><Icon name="clapperboard" size={24} className="text-[var(--accent-strong)]" /> فيديوهات شرح</SectionTitle>
       {!videos.data && !videos.isFetching && (
         <button type="button" className="btn-grad w-full rounded-2xl px-5 py-3 font-black"
           onClick={() => videos.refetch()}>
@@ -416,7 +416,7 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
                 const ytId = v.url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/)?.[1];
                 return (
                   <article key={v.url} className="card p-4">
-                    <p className="flex items-start gap-2 font-bold leading-7"><Icon name="play" size={19} className="mt-1 text-[var(--accent)]" /> {v.title}</p>
+                    <p className="flex items-start gap-2 font-bold leading-7"><Icon name="play" size={19} className="mt-1 text-[var(--accent-strong)]" /> {v.title}</p>
                     <p className="mt-1 text-xs text-[var(--dim)]">{v.source}</p>
                     {v.snippet && <p className="mt-1 text-sm text-[var(--dim)]">{v.snippet}</p>}
                     {ytId && (

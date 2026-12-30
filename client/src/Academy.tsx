@@ -31,7 +31,7 @@ function LessonCard({ courseKey, lesson, done, tryTrackKey }: {
   const [error, setError] = useState("");
   const complete = useMutation({
     mutationFn: () => api.completeAcademyLesson({
-      token: token ?? undefined, courseKey, lessonKey: lesson.key,
+      token: token ?? undefined, courseKey, lessonKey: lesson.key, quizChoice: choice ?? -1,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["academy"] });
@@ -45,7 +45,7 @@ function LessonCard({ courseKey, lesson, done, tryTrackKey }: {
       <button type="button" className="flex w-full items-center gap-3 text-start"
         aria-expanded={open} aria-label={`${open ? "إغلاق" : "فتح"} درس ${lesson.title}`}
         onClick={() => setOpen(!open)}>
-        <span className={done ? "text-[var(--good)]" : "text-[var(--accent)]"} aria-hidden>
+        <span className={done ? "text-[var(--good)]" : "text-[var(--accent-strong)]"} aria-hidden>
           <Icon name={done ? "check" : "play"} size={24} />
         </span>
         <span className="flex-1 font-black">{lesson.title}</span>
@@ -56,12 +56,12 @@ function LessonCard({ courseKey, lesson, done, tryTrackKey }: {
           <p className="leading-8">{lesson.body}</p>
           {lesson.example && (
             <>
-              <pre dir="ltr" className="overflow-x-auto rounded-xl bg-[var(--navy)] p-4 text-left text-sm leading-6 text-cyan-100">
+              <pre dir="ltr" className="overflow-x-auto rounded-xl bg-[var(--navy)] p-4 text-left text-sm leading-6 text-[var(--code-text)]">
                 {lesson.example}
               </pre>
               {tryTrackKey && (
                 <button type="button"
-                  className="chip flex items-center gap-2 rounded-xl px-4 py-2.5 font-black text-[var(--accent)]"
+                  className="chip flex items-center gap-2 rounded-xl px-4 py-2.5 font-black text-[var(--accent-strong)]"
                   aria-label={`جرّب مثال درس ${lesson.title} في مكان تجربة الأكواد`}
                   onClick={() => window.dispatchEvent(new CustomEvent("edrakx-try-code", {
                     detail: { trackKey: tryTrackKey, code: lesson.example },
@@ -72,7 +72,7 @@ function LessonCard({ courseKey, lesson, done, tryTrackKey }: {
             </>
           )}
           <p className="rounded-xl bg-[var(--surface2)] px-4 py-3 text-sm leading-7">
-            <span className="font-black text-[var(--accent)]">تمرين عملي: </span>{lesson.exercise}
+            <span className="font-black text-[var(--accent-strong)]">تمرين عملي: </span>{lesson.exercise}
           </p>
           <div>
             <p className="font-bold">{lesson.quiz.q}</p>
@@ -138,9 +138,9 @@ function CourseView({ course, boot, backLabel, onBack, tryTrackKey }: {
   const downloadCert = () => {
     if (!shownCert || !boot.student) return;
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شهادة إتمام</title></head>` +
-      `<body style="font-family:sans-serif;text-align:center;padding:60px;background:#eef4ff">` +
-      `<div style="background:#fff;border:4px solid #2563eb;border-radius:24px;padding:48px">` +
-      `<h1 style="color:#0b2a63">مَعْرِفَة | MA3REFA — شهادة إتمام</h1>` +
+      `<body style="font-family:sans-serif;text-align:center;padding:60px;background:#fdf6ea">` +
+      `<div style="background:#fff;border:4px solid #07705f;outline:2px solid #065f52;outline-offset:-14px;border-radius:24px;padding:48px">` +
+      `<h1 style="color:#065f52">مَعْرِفَة | MA3REFA — شهادة إتمام</h1>` +
       `<p>تشهد منصة مَعْرِفَة | MA3REFA أن الطالب</p><h2>${boot.student.displayName}</h2>` +
       `<p>أتمّ بنجاح كورس</p><h2>${shownCert.courseTitle}</h2>` +
       `<p>كود الشهادة: ${shownCert.code}</p>` +
@@ -161,7 +161,7 @@ function CourseView({ course, boot, backLabel, onBack, tryTrackKey }: {
         <h1 className="mt-1 text-2xl font-black">{course.title}</h1>
         <p className="mt-1 text-sm leading-7 opacity-95">{course.desc}</p>
         <div className="mt-4 flex items-center gap-3">
-          <div className="flex-1"><ProgressBar pct={(doneCount / course.lessons.length) * 100} color="#22d3ee" /></div>
+          <div className="flex-1"><ProgressBar pct={(doneCount / course.lessons.length) * 100} color="var(--accent)" /></div>
           <span className="font-black">{arNum(doneCount)}/{arNum(course.lessons.length)} درس</span>
         </div>
       </div>
@@ -174,7 +174,7 @@ function CourseView({ course, boot, backLabel, onBack, tryTrackKey }: {
       <ErrorNote message={error} />
       {shownCert ? (
         <div className="card mt-5 border-2 !border-[var(--accent)] p-6 text-center">
-          <p className="flex justify-center text-[var(--accent)]" aria-hidden><Icon name="award" size={52} /></p>
+          <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name="award" size={52} /></p>
           <h2 className="mt-2 text-xl font-black">شهادة إتمام رقمية</h2>
           <p className="mt-1">{boot.student?.displayName} — {shownCert.courseTitle}</p>
           <p className="mt-1 text-sm text-[var(--dim)]" dir="ltr">{shownCert.code}</p>
@@ -244,7 +244,7 @@ export function AcademyHome({ boot, courseKey }: { boot: Boot; courseKey?: strin
               aria-label={`فتح كورس ${c.title}`}
               onClick={() => nav({ tab: "academy", course: c.key })}>
               <p className="flex items-center gap-2 text-xs font-bold text-[var(--dim)]">
-                <Icon name={c.icon} size={16} className="text-[var(--accent)]" /> {c.cat} — {c.level}
+                <Icon name={c.icon} size={16} className="text-[var(--accent-strong)]" /> {c.cat} — {c.level}
               </p>
               <p className="mt-1 font-black">{c.title}</p>
               <p className="mt-1 text-sm leading-6 text-[var(--dim)]">{c.desc}</p>
@@ -276,7 +276,7 @@ function CodingTutor({ initialMessage }: { initialMessage?: string }) {
   });
   return (
     <div className="card scroll-mt-24 p-4" id="coding-tutor">
-      <h2 className="flex items-center gap-2 font-black"><Icon name="bot" size={20} className="text-[var(--accent)]" /> AI Coding Tutor — مدرس البرمجة</h2>
+      <h2 className="flex items-center gap-2 font-black"><Icon name="bot" size={20} className="text-[var(--accent-strong)]" /> AI Coding Tutor — مدرس البرمجة</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
         الصق كودك أو رسالة الخطأ، وهيشرح لك سطرًا بسطر ويقترح إصلاحًا وتمرينًا.
       </p>
@@ -346,7 +346,7 @@ export function CodeHome({ boot, trackKey }: { boot: Boot; trackKey?: string }) 
           لحد ما تتوصل بيئة تشغيلهم الرسمية. كله مجاني.
         </p>
         <button type="button"
-          className="mt-4 flex items-center gap-2 rounded-2xl bg-white px-5 py-3 font-black text-[#0b2a63]"
+          className="mt-4 flex items-center gap-2 btn-on-navy rounded-2xl px-5 py-3 font-black"
           aria-label="افتح مكان تجربة الأكواد"
           onClick={() => setTab("editor")}>
           <Icon name="terminal" size={20} /> مكان تجربة الأكواد — اكتب وشغّل وشوف النتيجة
@@ -383,7 +383,7 @@ export function CodeHome({ boot, trackKey }: { boot: Boot; trackKey?: string }) 
                 aria-label={`فتح مسار ${t.name}`}
                 onClick={() => nav({ tab: "code", track: t.key })}>
                 <p className="flex items-center gap-2 font-black" dir="ltr">
-                  <Icon name="code" size={19} className="text-[var(--accent)]" /> {t.name}
+                  <Icon name="code" size={19} className="text-[var(--accent-strong)]" /> {t.name}
                   <span className="ms-auto text-xs font-bold text-[var(--dim)]" dir="rtl">{t.level}</span>
                 </p>
                 <p className="mt-1 text-sm leading-6 text-[var(--dim)]">{t.use}</p>
@@ -395,7 +395,7 @@ export function CodeHome({ boot, trackKey }: { boot: Boot; trackKey?: string }) 
                       <Icon name="check" size={13} /> بيشتغل في متصفحك
                     </span>)}
                   {kind === "external" && (
-                    <span className="flex items-center gap-1 text-[var(--accent)]">
+                    <span className="flex items-center gap-1 text-[var(--accent-strong)]">
                       <Icon name="cloud" size={13} /> بيشتغل في بيئة خارجية
                     </span>)}
                   {kind === null && <span>شرح وأمثلة — التشغيل في بيئته الرسمية</span>}
@@ -413,10 +413,10 @@ export function CodeHome({ boot, trackKey }: { boot: Boot; trackKey?: string }) 
               aria-label={`مجال ${f.title} — افتح المسار المناسب`}
               onClick={() => nav({ tab: "code", track: f.track })}>
               <p className="flex items-center gap-2 font-black">
-                <Icon name={f.icon} size={20} className="text-[var(--accent)]" /> {f.title}
+                <Icon name={f.icon} size={20} className="text-[var(--accent-strong)]" /> {f.title}
               </p>
               <p className="mt-1 text-sm text-[var(--dim)]">{f.desc}</p>
-              <p className="mt-2 text-sm font-bold text-[var(--accent)]">
+              <p className="mt-2 text-sm font-bold text-[var(--accent-strong)]">
                 ابدأ بمسار {CODE_TRACKS.find((t) => t.key === f.track)?.name} <Icon name="forward" size={16} />
               </p>
             </button>

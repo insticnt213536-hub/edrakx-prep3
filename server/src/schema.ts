@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const ts = (name: string) =>
   integer(name, { mode: "timestamp_ms" }).notNull().$defaultFn(() => new Date());
@@ -188,6 +188,32 @@ export const focusSessions = sqliteTable("focus_sessions", {
   studentId: integer("student_id").notNull(),
   goal: text("goal").notNull().default(""),
   minutes: integer("minutes").notNull().default(0),
+  plannedMinutes: integer("planned_minutes").notNull().default(0),
+  startedAtMs: integer("started_at_ms").notNull().default(0),
+  logged: integer("logged").notNull().default(1),
+  createdAt: ts("created_at"),
+});
+
+/* دفتر النقاط: كل منح XP بيتسجل هنا مرة واحدة بس لكل مصدر ومرجع،
+   فالتكرار أو الطلبات المتوازية ما تقدرش تمنح النقاط مرتين. */
+export const xpLedger = sqliteTable("xp_ledger", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  source: text("source").notNull(),
+  ref: text("ref").notNull(),
+  points: integer("points").notNull(),
+  createdAt: ts("created_at"),
+}, (t) => [uniqueIndex("xp_ledger_unique").on(t.studentId, t.source, t.ref)]);
+
+/* امتحان AI مولّد: الأسئلة وإجاباتها الصحيحة محفوظة على السيرفر،
+   والتسليم بيتصحح منها مش من أرقام جاية من العميل. */
+export const aiExams = sqliteTable("ai_exams", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  subject: text("subject").notNull().default(""),
+  topic: text("topic").notNull().default(""),
+  questions: text("questions").notNull(),
+  submittedAt: integer("submitted_at", { mode: "timestamp_ms" }),
   createdAt: ts("created_at"),
 });
 

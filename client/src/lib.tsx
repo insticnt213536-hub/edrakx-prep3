@@ -18,6 +18,8 @@ export type Route =
   | { tab: "more"; section?: string };
 
 export interface AppCtx {
+  theme: "light" | "dark";
+  setTheme: (t: "light" | "dark") => void;
   token: string | null;
   setToken: (t: string | null) => void;
   nav: (r: Route) => void;
@@ -25,6 +27,7 @@ export interface AppCtx {
   requireAuth: (next?: Route) => boolean;
 }
 export const Ctx = createContext<AppCtx>({
+  theme: "light", setTheme: () => {},
   token: null, setToken: () => {}, nav: () => {}, route: { tab: "home" },
   requireAuth: () => false,
 });
@@ -35,7 +38,7 @@ export const arNum = (n: number) => n.toLocaleString("ar-EG");
 export function Spinner({ label = "بيحمّل…" }: { label?: string }) {
   return (
     <div className="py-14 text-center" role="status" aria-label={label}>
-      <div className="pulse-soft flex justify-center text-[var(--accent)]" aria-hidden><Icon name="ai" size={44} /></div>
+      <div className="flex justify-center" aria-hidden><span className="spinner-ring block h-11 w-11" /></div>
       <p className="mt-3 text-sm text-[var(--dim)]">{label}</p>
     </div>
   );
@@ -46,7 +49,7 @@ export function Empty({ icon, title, hint, action }: {
 }) {
   return (
     <div className="card px-5 py-10 text-center">
-      <div className="flex justify-center text-[var(--accent)]" aria-hidden><Icon name={icon} size={44} /></div>
+      <div className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name={icon} size={44} /></div>
       <p className="mt-3 font-bold">{title}</p>
       {hint && <p className="mt-1 text-sm text-[var(--dim)]">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -54,7 +57,7 @@ export function Empty({ icon, title, hint, action }: {
   );
 }
 
-export function ProgressBar({ pct, color = "var(--accent)" }: { pct: number; color?: string }) {
+export function ProgressBar({ pct, color = "var(--grad-accent)" }: { pct: number; color?: string }) {
   return (
     <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--surface2)]" role="progressbar"
       aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
@@ -67,6 +70,7 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: str
   return (
     <div className="mb-3 mt-7">
       <h2 className="flex items-center gap-2 text-xl font-black">{children}</h2>
+      <span className="mt-1 block h-1 w-10 rounded-full bg-[var(--accent)]" aria-hidden />
       {sub && <p className="mt-0.5 text-sm text-[var(--dim)]">{sub}</p>}
     </div>
   );
@@ -75,7 +79,7 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: str
 export function ErrorNote({ message }: { message: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="mt-3 rounded-xl border border-[var(--bad)] bg-[var(--surface)] px-4 py-3 text-sm font-semibold text-[var(--bad)]">
+    <p role="alert" className="alert-error mt-3 rounded-xl px-4 py-3 text-sm font-semibold">
       {message}
     </p>
   );
@@ -233,7 +237,7 @@ export function StepExplain({ question, correctAnswer, myAnswer, subject, auto }
   if (text)
     return (
       <div className="mt-2 rounded-xl bg-[var(--surface)] px-4 py-3">
-        <p className="flex items-center gap-1.5 text-xs font-black text-[var(--accent)]">
+        <p className="flex items-center gap-1.5 text-xs font-black text-[var(--accent-strong)]">
           <Icon name="ai" size={16} /> شرح الحل خطوة بخطوة
         </p>
         <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={text} /></p>
@@ -241,7 +245,7 @@ export function StepExplain({ question, correctAnswer, myAnswer, subject, auto }
     );
   return (
     <div className="mt-2">
-      <button type="button" className="chip px-4 py-2 text-sm font-black text-[var(--accent)]"
+      <button type="button" className="chip px-4 py-2 text-sm font-black text-[var(--accent-strong)]"
         disabled={explain.isPending}
         aria-label="اشرح لي الحل خطوة بخطوة"
         onClick={() => { if (!token) { requireAuth(); return; } setError(""); explain.mutate(); }}>
@@ -278,17 +282,17 @@ export function WrittenGrade({ question, modelAnswer, studentAnswer, subject, on
   const label = result?.verdict === "correct" ? "صح! إجابتك صحيحة"
     : result?.verdict === "partial" ? "نص ونص — إجابة جزئية" : "إجابتك غلط";
   const color = result?.verdict === "correct" ? "var(--good)"
-    : result?.verdict === "partial" ? "var(--accent2)" : "var(--bad)";
+    : result?.verdict === "partial" ? "var(--warn-strong)" : "var(--bad)";
   return (
     <div className="mt-3 rounded-xl border-2 px-4 py-3" style={{ borderColor: result ? color : "var(--border)" }} role="status">
       {!token ? (
-        <button type="button" className="chip px-4 py-2 text-sm font-black text-[var(--accent)]"
+        <button type="button" className="chip px-4 py-2 text-sm font-black text-[var(--accent-strong)]"
           onClick={() => requireAuth()}>
           سجّل دخولك عشان المنصة تصحح إجابتك وتشرح لك الحل
         </button>
       ) : grade.isPending && !result ? (
         <p className="flex items-center gap-2 font-black">
-          <Icon name="ai" size={18} className="text-[var(--accent)]" /> المنصة بتصحح إجابتك…
+          <Icon name="ai" size={18} className="text-[var(--accent-strong)]" /> المنصة بتصحح إجابتك…
         </p>
       ) : result ? (
         <>
@@ -296,15 +300,15 @@ export function WrittenGrade({ question, modelAnswer, studentAnswer, subject, on
             <Icon name={result.verdict === "correct" ? "check" : result.verdict === "partial" ? "alert" : "x"} size={18} />
             {label}
           </p>
-          <p className="mt-2 flex items-center gap-1.5 text-xs font-black text-[var(--accent)]">
+          <p className="mt-2 flex items-center gap-1.5 text-xs font-black text-[var(--accent-strong)]">
             <Icon name="ai" size={16} /> شرح الحل خطوة بخطوة
           </p>
           <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={result.explanation} /></p>
-          <p className="mt-3 text-xs font-black text-[var(--accent)]">الحل النموذجي</p>
+          <p className="mt-3 text-xs font-black text-[var(--accent-strong)]">الحل النموذجي</p>
           <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={modelAnswer} /></p>
         </>
       ) : (
-        <button type="button" className="chip px-4 py-2 text-sm font-black text-[var(--accent)]"
+        <button type="button" className="chip px-4 py-2 text-sm font-black text-[var(--accent-strong)]"
           onClick={() => { setError(""); grade.mutate(); }}>
           صحّح إجابتي واشرح لي الحل
         </button>

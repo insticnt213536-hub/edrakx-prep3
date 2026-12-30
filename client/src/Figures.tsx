@@ -480,7 +480,7 @@ function MotorWire({ en, reversed }: { en?: boolean; reversed?: boolean }) {
       ? `A straight wire rests on two copper rails between the N and S poles of a magnet, connected to a cell${reversed ? " with its connections reversed" : ""} and a switch.`
       : `سلك مستقيم موضوع على قضيبين من النحاس بين قطبي مغناطيس (N وS)، ومتصل بعمود كهربي${reversed ? " معكوس التوصيل" : ""} ومفتاح.`}>
       <Svg label="سلك بين قطبي مغناطيس">
-        <rect x={55} y={70} width={58} height={80} fill="#dc2626" fillOpacity={0.75} rx={6} />
+        <rect x={55} y={70} width={58} height={80} fill="#dc3545" fillOpacity={0.75} rx={6} />
         <rect x={247} y={70} width={58} height={80} fill="#2563eb" fillOpacity={0.75} rx={6} />
         <T x={84} y={116} size={24} color="#fff">N</T>
         <T x={276} y={116} size={24} color="#fff">S</T>
@@ -490,8 +490,8 @@ function MotorWire({ en, reversed }: { en?: boolean; reversed?: boolean }) {
             <path d={`M 232 ${88 + i * 24} l -9 -4 v 8 z`} fill={ACC2} stroke="none" />
           </g>
         ))}
-        <line x1={95} y1={168} x2={265} y2={168} stroke="#b45309" strokeWidth={5} strokeLinecap="round" />
-        <line x1={95} y1={186} x2={265} y2={186} stroke="#b45309" strokeWidth={5} strokeLinecap="round" />
+        <line x1={95} y1={168} x2={265} y2={168} stroke="#b54b00" strokeWidth={5} strokeLinecap="round" />
+        <line x1={95} y1={186} x2={265} y2={186} stroke="#b54b00" strokeWidth={5} strokeLinecap="round" />
         <line x1={180} y1={150} x2={180} y2={198} stroke={INK} strokeWidth={5} strokeLinecap="round" />
         <path d="M 95 177 L 45 177 L 45 222 L 140 222 M 220 222 L 315 222 L 315 177 L 265 177" {...wire} />
         <Battery x={180} y={222} label={reversed ? "+ −" : "− +"} />
@@ -511,7 +511,7 @@ function Electromagnet({ en }: { en?: boolean }) {
         <rect x={70} y={88} width={190} height={17} fill="#94a3b8" rx={4} />
         <path d="M 260 88 L 292 96.5 L 260 105 Z" fill="#94a3b8" />
         {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-          <ellipse key={i} cx={95 + i * 20} cy={96} rx={8} ry={27} fill="none" stroke="#b45309" strokeWidth={3.4} />
+          <ellipse key={i} cx={95 + i * 20} cy={96} rx={8} ry={27} fill="none" stroke="#b54b00" strokeWidth={3.4} />
         ))}
         <path d="M 88 122 L 88 200 L 150 200 M 215 200 L 280 200 L 280 122" {...wire} />
         <Battery x={182} y={200} />
@@ -573,11 +573,11 @@ function FanGenerator({ en }: { en?: boolean }) {
         <circle cx={95} cy={105} r={11} fill={INK} />
         <path d="M 128 88 A 52 52 0 0 1 150 128" fill="none" stroke={ACC} strokeWidth={2.6} />
         <path d="M 150 128 l -12 -2 l 6 10 z" fill={ACC} />
-        <rect x={185} y={55} width={34} height={100} fill="#dc2626" fillOpacity={0.75} rx={5} />
+        <rect x={185} y={55} width={34} height={100} fill="#dc3545" fillOpacity={0.75} rx={5} />
         <rect x={262} y={55} width={34} height={100} fill="#2563eb" fillOpacity={0.75} rx={5} />
         <T x={202} y={110} size={19} color="#fff">N</T>
         <T x={279} y={110} size={19} color="#fff">S</T>
-        <rect x={228} y={72} width={26} height={66} fill="none" stroke="#b45309" strokeWidth={4} rx={4} />
+        <rect x={228} y={72} width={26} height={66} fill="none" stroke="#b54b00" strokeWidth={4} rx={4} />
         <path d="M 106 105 L 228 105 M 241 138 L 241 205 L 150 205" {...wire} />
         <Lamp x={120} y={205} />
         <path d="M 104 205 L 60 205 L 60 150" {...wire} />
@@ -640,7 +640,7 @@ function Combustion({ en }: { en?: boolean }) {
         <path d="M 70 120 L 150 120 L 122 168 L 98 168 Z" fill={ACC2} fillOpacity={0.25} stroke={ACC} strokeWidth={2.4} />
         <path d="M 110 168 L 110 195" stroke={ACC} strokeWidth={4} />
         <path d="M 96 218 C 92 200, 104 192, 110 178 C 117 193, 129 201, 124 218 C 118 228, 101 228, 96 218 Z"
-          fill="#f59e0b" stroke="#d97706" strokeWidth={2} />
+          fill="#ff9133" stroke="#ed6a00" strokeWidth={2} />
         <T x={62} y={232} size={15}>(3)</T>
         <path d="M 122 128 C 180 105, 215 105, 252 128" {...wire} />
         <rect x={168} y={88} width={46} height={26} fill="var(--surface)" stroke={ACC} strokeWidth={2.2} rx={4} />
@@ -702,7 +702,7 @@ function PunnettCross({ top, side, desc, en }:
 
 /* طبقات صخرية رسوبية متراكبة وفيها حفريات — لأسئلة الحفريات والسجل الصخري */
 function RockLayers({ en }: { en?: boolean }) {
-  const layers = ["#f59e0b", "#d97706", "#b45309", "#92400e"];
+  const layers = ["#ff9133", "#ed6a00", "#b54b00", "#913d00"];
   return (
     <Frame en={en} desc={en
       ? "Sedimentary rock layers stacked one above another, with fossils preserved inside them. Use the order of the layers and the fossils in your answer."
@@ -746,10 +746,10 @@ function FireTriangle({ en }: { en?: boolean }) {
       ? "The fire triangle: combustion needs its three sides together — fuel, heat and oxygen. Removing any one side stops the fire."
       : "مثلث الاحتراق: الاحتراق محتاج أضلاعه الثلاثة معًا — الوقود والحرارة والأكسجين — وإبعاد أي ضلع منها يوقف الحريق."}>
       <Svg label="مثلث الاحتراق">
-        <polygon points="180,42 78,198 282,198" fill="#f59e0b" fillOpacity={0.16}
-          stroke="#d97706" strokeWidth={3} strokeLinejoin="round" />
+        <polygon points="180,42 78,198 282,198" fill="#ff9133" fillOpacity={0.16}
+          stroke="#ed6a00" strokeWidth={3} strokeLinejoin="round" />
         <path d="M 168 152 C 162 132, 176 122, 180 104 C 186 124, 200 133, 193 152 C 187 164, 174 164, 168 152 Z"
-          fill="#f59e0b" stroke="#d97706" strokeWidth={2} />
+          fill="#ff9133" stroke="#ed6a00" strokeWidth={2} />
         <T x={180} y={30} size={16}>{en ? "heat" : "الحرارة"}</T>
         <T x={62} y={222} size={16}>{en ? "fuel" : "الوقود"}</T>
         <T x={298} y={222} size={16}>{en ? "oxygen" : "الأكسجين"}</T>
@@ -765,7 +765,7 @@ function CoilMagnet({ en }: { en?: boolean }) {
       ? "A coil that can rotate between the N and S poles of a magnet, touching two graphite brushes connected to the external circuit."
       : "ملف قابل للدوران بين قطبي مغناطيس (N وS)، ويلامس فرشتين من الجرافيت متصلتين بالدائرة الخارجية."}>
       <Svg label="ملف بين قطبي مغناطيس وفرشتان">
-        <rect x={58} y={48} width={46} height={112} fill="#dc2626" fillOpacity={0.75} rx={6} />
+        <rect x={58} y={48} width={46} height={112} fill="#dc3545" fillOpacity={0.75} rx={6} />
         <rect x={256} y={48} width={46} height={112} fill="#2563eb" fillOpacity={0.75} rx={6} />
         <T x={81} y={112} size={24} color="#fff">N</T>
         <T x={279} y={112} size={24} color="#fff">S</T>
@@ -775,12 +775,12 @@ function CoilMagnet({ en }: { en?: boolean }) {
             <path d={`M 248 ${76 + i * 28} l -9 -4 v 8 z`} fill={ACC2} stroke="none" />
           </g>
         ))}
-        <rect x={152} y={62} width={56} height={84} fill="none" stroke="#b45309" strokeWidth={4.5} rx={5} />
+        <rect x={152} y={62} width={56} height={84} fill="none" stroke="#b54b00" strokeWidth={4.5} rx={5} />
         <line x1={180} y1={146} x2={180} y2={182} stroke={INK} strokeWidth={4} strokeLinecap="round" />
         <path d="M 138 128 A 58 58 0 0 1 196 48" fill="none" stroke={ACC} strokeWidth={2.6} />
         <path d="M 196 48 l -13 1 l 7 10 z" fill={ACC} />
-        <rect x={158} y={182} width={16} height={26} fill="#475569" rx={3} />
-        <rect x={188} y={182} width={16} height={26} fill="#475569" rx={3} />
+        <rect x={158} y={182} width={16} height={26} fill="#64748b" rx={3} />
+        <rect x={188} y={182} width={16} height={26} fill="#64748b" rx={3} />
         <path d="M 166 208 L 166 226 L 120 226 M 196 208 L 196 226 L 244 226" {...wire} />
         <T x={180} y={238} size={12}>{en ? "graphite brushes" : "فرشتا الجرافيت"}</T>
         <T x={180} y={40} size={12}>{en ? "rotating coil" : "الملف الدوّار"}</T>
@@ -802,8 +802,8 @@ function WireField({ en }: { en?: boolean }) {
             <path d={`M ${180 + r} 118 l -4 -12 l 11 6 z`} fill={ACC2} />
           </g>
         ))}
-        <line x1={180} y1={14} x2={180} y2={222} stroke="#b45309" strokeWidth={6} strokeLinecap="round" />
-        <path d="M 180 14 l -8 16 h 16 z" fill="#b45309" />
+        <line x1={180} y1={14} x2={180} y2={222} stroke="#b54b00" strokeWidth={6} strokeLinecap="round" />
+        <path d="M 180 14 l -8 16 h 16 z" fill="#b54b00" />
         <T x={212} y={30} size={14}>{en ? "current" : "التيار"}</T>
         <T x={180} y={238} size={13}>{en ? "magnetic field around the wire" : "المجال المغناطيسي حول السلك"}</T>
       </Svg>
@@ -916,7 +916,7 @@ function CobaltTest({ en }: { en?: boolean }) {
             fill="none" stroke={ACC} strokeWidth={2.2} strokeLinecap="round" />
         ))}
         <rect x={138} y={52} width={84} height={34} rx={5} fill="#2563eb" fillOpacity={0.8}
-          stroke="#1d4ed8" strokeWidth={2.2} transform="rotate(-8 180 69)" />
+          stroke="#2563eb" strokeWidth={2.2} transform="rotate(-8 180 69)" />
         <T x={180} y={36} size={13}>{en ? "cobalt chloride paper" : "ورقة كلوريد الكوبلت"}</T>
         <T x={180} y={232} size={13}>{en ? "the gas" : "الغاز"}</T>
       </Svg>
@@ -933,12 +933,12 @@ function Structures({ variant, en }: { variant: "homologous" | "analogous"; en?:
         : "جناح خفاش (عظام مغطاة بجلد) وجناح فراشة (غشاء رقيق): نفس الوظيفة وتركيب مختلف."}>
         <Svg label="جناح خفاش وجناح فراشة">
           <path d="M 60 90 q 40 -46 78 -8 q -18 4 -22 20 q -20 -12 -30 8 q -16 -14 -26 -20 Z"
-            fill="#475569" fillOpacity={0.55} stroke={INK} strokeWidth={2.2} />
+            fill="#64748b" fillOpacity={0.55} stroke={INK} strokeWidth={2.2} />
           <path d="M 70 88 L 132 84 M 74 94 L 112 104 M 78 100 L 96 112" stroke={INK} strokeWidth={2} />
           <T x={100} y={150} size={14}>{en ? "bat wing" : "جناح الخفاش"}</T>
-          <ellipse cx={238} cy={82} rx={42} ry={30} fill="#db2777" fillOpacity={0.45} stroke="#be185d" strokeWidth={2.2}
+          <ellipse cx={238} cy={82} rx={42} ry={30} fill="#2b6194" fillOpacity={0.45} stroke="#17395e" strokeWidth={2.2}
             transform="rotate(-24 238 82)" />
-          <ellipse cx={252} cy={128} rx={34} ry={24} fill="#f59e0b" fillOpacity={0.5} stroke="#d97706" strokeWidth={2.2}
+          <ellipse cx={252} cy={128} rx={34} ry={24} fill="#ff9133" fillOpacity={0.5} stroke="#ed6a00" strokeWidth={2.2}
             transform="rotate(20 252 128)" />
           <line x1={212} y1={66} x2={222} y2={150} stroke={INK} strokeWidth={3.4} strokeLinecap="round" />
           <T x={248} y={186} size={14}>{en ? "butterfly wing" : "جناح الفراشة"}</T>
@@ -947,10 +947,10 @@ function Structures({ variant, en }: { variant: "homologous" | "analogous"; en?:
     );
   const limb = (x: number, label: string) => (
     <g>
-      <path d={`M ${x} 52 L ${x + 16} 104`} stroke="#dc2626" strokeWidth={7} strokeLinecap="round" />
+      <path d={`M ${x} 52 L ${x + 16} 104`} stroke="#dc3545" strokeWidth={7} strokeLinecap="round" />
       <path d={`M ${x + 16} 104 L ${x + 6} 152 M ${x + 16} 104 L ${x + 28} 150`} stroke="#2563eb" strokeWidth={5.4} strokeLinecap="round" />
       {[0, 1, 2, 3].map((i) => (
-        <path key={i} d={`M ${x + 8 + i * 7} 152 L ${x + 2 + i * 10} 184`} stroke="#059669" strokeWidth={3.6} strokeLinecap="round" />
+        <path key={i} d={`M ${x + 8 + i * 7} 152 L ${x + 2 + i * 10} 184`} stroke="#16865c" strokeWidth={3.6} strokeLinecap="round" />
       ))}
       <T x={x + 16} y={210} size={14}>{label}</T>
     </g>
@@ -1276,10 +1276,10 @@ const MAPS: Record<string, MapCfg> = {
     land: ["M22 98 L34 78 L52 70 L64 56 L86 58 L102 46 L128 50 L148 38 L176 44 L198 34 L222 42 L232 58 L246 66 L254 52 L272 44 L292 50 L300 64 L290 78 L304 94 L294 110 L290 130 L282 148 L294 172 L281 173 L267 152 L241 159 L220 166 L216 184 L204 198 L190 216 L178 224 L172 206 L176 188 L163 171 L139 160 L117 147 L97 131 L74 117 L50 110 L30 107 Z"],
     islands: ["M292 40 L318 34 L332 48 L326 70 L308 82 L294 68 L288 52 Z", "M70 44 L92 38 L100 48 L84 56 L68 52 Z"],
     tints: [
-      { d: "M16 28 L334 28 L334 104 L292 100 L268 92 L254 100 L238 92 L214 98 L150 95 L96 97 L62 101 L16 106 Z", fill: "#f6c453" },
-      { d: "M62 101 L96 97 L150 95 L214 98 L238 92 L254 100 L268 92 L292 100 L306 112 L298 178 L250 166 L214 168 L186 164 L150 158 L118 148 L92 128 L70 114 Z", fill: "#7bc47f" },
-      { d: "M118 148 L150 158 L186 164 L214 168 L216 184 L204 198 L190 218 L176 226 L170 204 L176 188 L162 170 L139 160 Z", fill: "#f49ac1" },
-      { d: "M288 30 L340 30 L340 90 L292 90 Z", fill: "#dbeafe" },
+      { d: "M16 28 L334 28 L334 104 L292 100 L268 92 L254 100 L238 92 L214 98 L150 95 L96 97 L62 101 L16 106 Z", fill: "#ffc999" },
+      { d: "M62 101 L96 97 L150 95 L214 98 L238 92 L254 100 L268 92 L292 100 L306 112 L298 178 L250 166 L214 168 L186 164 L150 158 L118 148 L92 128 L70 114 Z", fill: "#aec5dc" },
+      { d: "M118 148 L150 158 L186 164 L214 168 L216 184 L204 198 L190 218 L176 226 L170 204 L176 188 L162 170 L139 160 Z", fill: "#ffad66" },
+      { d: "M288 30 L340 30 L340 90 L292 90 Z", fill: "#dce7f1" },
     ],
     borders: [
       "M66 100 L120 94 L214 98 L238 92 L254 100 L268 92 L292 100",
@@ -1294,11 +1294,11 @@ const MAPS: Record<string, MapCfg> = {
       { x: 196, y: 212, text: "أمريكا الوسطى", size: 8.5 },
     ],
     oceans: [
-      { x: 46, y: 138, text: "المحيط الهادي", size: 10.5, color: "#075985" },
-      { x: 322, y: 140, text: "المحيط", size: 10.5, color: "#075985" },
-      { x: 322, y: 154, text: "الأطلنطي", size: 10.5, color: "#075985" },
-      { x: 180, y: 22, text: "المحيط القطبي الشمالي", size: 10, color: "#075985" },
-      { x: 238, y: 190, text: "خليج المكسيك", size: 9.5, color: "#075985" },
+      { x: 46, y: 138, text: "المحيط الهادي", size: 10.5, color: "#17395e" },
+      { x: 322, y: 140, text: "المحيط", size: 10.5, color: "#17395e" },
+      { x: 322, y: 154, text: "الأطلنطي", size: 10.5, color: "#17395e" },
+      { x: 180, y: 22, text: "المحيط القطبي الشمالي", size: 10, color: "#17395e" },
+      { x: 238, y: 190, text: "خليج المكسيك", size: 9.5, color: "#17395e" },
     ],
     mountains: [
       ...chain([[86, 66], [98, 92], [106, 118], [118, 142]], 13),
@@ -1320,10 +1320,10 @@ const MAPS: Record<string, MapCfg> = {
     title: "أمريكا الجنوبية — التقسيم السياسي ومظاهر السطح",
     land: ["M84 66 L112 50 L150 44 L196 48 L234 60 L264 80 L278 104 L262 130 L234 154 L212 184 L196 216 L184 232 L172 230 L164 198 L146 166 L120 142 L98 122 L82 100 Z"],
     tints: [
-      { d: "M140 74 L196 66 L250 74 L282 104 L262 132 L234 154 L226 160 L176 138 L140 96 Z", fill: "#7bc47f" },
-      { d: "M140 140 L226 160 L212 196 L196 234 L168 234 L150 180 Z", fill: "#f6c453" },
-      { d: "M76 44 L150 40 L140 96 L120 142 L146 166 L164 198 L168 234 L150 234 L96 140 L76 96 Z", fill: "#f49ac1" },
-      { d: "M80 62 L112 48 L152 44 L198 48 L196 66 L140 74 L120 74 L96 70 Z", fill: "#93c5fd" },
+      { d: "M140 74 L196 66 L250 74 L282 104 L262 132 L234 154 L226 160 L176 138 L140 96 Z", fill: "#aec5dc" },
+      { d: "M140 140 L226 160 L212 196 L196 234 L168 234 L150 180 Z", fill: "#ffc999" },
+      { d: "M76 44 L150 40 L140 96 L120 142 L146 166 L164 198 L168 234 L150 234 L96 140 L76 96 Z", fill: "#ffad66" },
+      { d: "M80 62 L112 48 L152 44 L198 48 L196 66 L140 74 L120 74 L96 70 Z", fill: "#779fc5" },
     ],
     borders: [
       "M140 96 L176 138 L226 160",
@@ -1340,11 +1340,11 @@ const MAPS: Record<string, MapCfg> = {
       { x: 152, y: 208, text: "تشيلي", size: 9.5, rotate: -72 },
     ],
     oceans: [
-      { x: 42, y: 140, text: "المحيط", size: 10.5, color: "#075985" },
-      { x: 42, y: 154, text: "الهادي", size: 10.5, color: "#075985" },
-      { x: 316, y: 128, text: "المحيط", size: 10.5, color: "#075985" },
-      { x: 316, y: 142, text: "الأطلنطي", size: 10.5, color: "#075985" },
-      { x: 180, y: 26, text: "البحر الكاريبي", size: 10, color: "#075985" },
+      { x: 42, y: 140, text: "المحيط", size: 10.5, color: "#17395e" },
+      { x: 42, y: 154, text: "الهادي", size: 10.5, color: "#17395e" },
+      { x: 316, y: 128, text: "المحيط", size: 10.5, color: "#17395e" },
+      { x: 316, y: 142, text: "الأطلنطي", size: 10.5, color: "#17395e" },
+      { x: 180, y: 26, text: "البحر الكاريبي", size: 10, color: "#17395e" },
     ],
     mountains: chain([[96, 62], [100, 92], [108, 122], [126, 150], [146, 178], [162, 206]], 13),
     trees: chain([[150, 84], [196, 80], [238, 86]], 17),
@@ -1365,9 +1365,9 @@ const MAPS: Record<string, MapCfg> = {
       "M168 140 L204 130 L244 140 L262 162 L248 190 L220 216 L202 232 L190 204 L172 176 L158 156 Z",
     ],
     tints: [
-      { d: "M30 30 L290 30 L290 96 L200 100 L110 98 L40 96 Z", fill: "#f6c453" },
-      { d: "M110 96 L262 96 L262 132 L190 146 L168 112 Z", fill: "#7bc47f" },
-      { d: "M150 128 L270 136 L270 196 L214 234 L186 234 L156 170 Z", fill: "#f49ac1" },
+      { d: "M30 30 L290 30 L290 96 L200 100 L110 98 L40 96 Z", fill: "#ffc999" },
+      { d: "M110 96 L262 96 L262 132 L190 146 L168 112 Z", fill: "#aec5dc" },
+      { d: "M150 128 L270 136 L270 196 L214 234 L186 234 L156 170 Z", fill: "#ffad66" },
     ],
     borders: ["M70 98 L150 96 L230 94", "M168 140 L204 130 L244 140"],
     labels: [
@@ -1378,9 +1378,9 @@ const MAPS: Record<string, MapCfg> = {
       { x: 226, y: 158, text: "البرازيل", size: 10 },
     ],
     oceans: [
-      { x: 34, y: 118, text: "المحيط الهادي", size: 10, color: "#075985", rotate: -90 },
-      { x: 342, y: 140, text: "المحيط الأطلنطي", size: 10, color: "#075985", rotate: -90 },
-      { x: 180, y: 22, text: "المحيط القطبي الشمالي", size: 10, color: "#075985" },
+      { x: 34, y: 118, text: "المحيط الهادي", size: 10, color: "#17395e", rotate: -90 },
+      { x: 342, y: 140, text: "المحيط الأطلنطي", size: 10, color: "#17395e", rotate: -90 },
+      { x: 180, y: 22, text: "المحيط القطبي الشمالي", size: 10, color: "#17395e" },
     ],
     mountains: [
       ...chain([[84, 60], [96, 82], [108, 100]], 13),
@@ -1397,10 +1397,10 @@ const MAPS: Record<string, MapCfg> = {
     land: ["M58 128 L66 96 L88 72 L118 60 L148 66 L172 54 L196 62 L222 52 L240 34 L250 22 L256 44 L272 72 L286 104 L284 140 L268 168 L240 186 L198 190 L150 188 L112 180 L82 162 L62 146 Z"],
     islands: ["M258 198 L282 196 L288 208 L272 216 L256 208 Z"],
     tints: [
-      { d: "M52 52 L150 52 L150 196 L52 196 Z", fill: "#f6c453" },
-      { d: "M150 52 L224 52 L224 128 L150 128 Z", fill: "#f49ac1" },
-      { d: "M224 20 L296 20 L296 140 L224 140 Z", fill: "#7bc47f" },
-      { d: "M150 128 L296 128 L296 196 L150 196 Z", fill: "#93c5fd" },
+      { d: "M52 52 L150 52 L150 196 L52 196 Z", fill: "#ffc999" },
+      { d: "M150 52 L224 52 L224 128 L150 128 Z", fill: "#ffad66" },
+      { d: "M224 20 L296 20 L296 140 L224 140 Z", fill: "#aec5dc" },
+      { d: "M150 128 L296 128 L296 196 L150 196 Z", fill: "#779fc5" },
     ],
     borders: ["M150 60 L150 188", "M224 54 L224 186", "M150 128 L282 128"],
     labels: [
@@ -1412,12 +1412,12 @@ const MAPS: Record<string, MapCfg> = {
       { x: 272, y: 230, text: "تاسمانيا", size: 9 },
     ],
     oceans: [
-      { x: 30, y: 152, text: "المحيط", size: 10.5, color: "#075985" },
-      { x: 30, y: 166, text: "الهندي", size: 10.5, color: "#075985" },
-      { x: 326, y: 118, text: "المحيط", size: 10.5, color: "#075985" },
-      { x: 326, y: 132, text: "الهادي", size: 10.5, color: "#075985" },
-      { x: 150, y: 34, text: "بحر أرافورا", size: 10, color: "#075985" },
-      { x: 150, y: 222, text: "المحيط الجنوبي", size: 10, color: "#075985" },
+      { x: 30, y: 152, text: "المحيط", size: 10.5, color: "#17395e" },
+      { x: 30, y: 166, text: "الهندي", size: 10.5, color: "#17395e" },
+      { x: 326, y: 118, text: "المحيط", size: 10.5, color: "#17395e" },
+      { x: 326, y: 132, text: "الهادي", size: 10.5, color: "#17395e" },
+      { x: 150, y: 34, text: "بحر أرافورا", size: 10, color: "#17395e" },
+      { x: 150, y: 222, text: "المحيط الجنوبي", size: 10, color: "#17395e" },
     ],
     mountains: chain([[252, 52], [268, 82], [278, 112], [272, 142], [256, 166]], 13),
     trees: chain([[238, 128], [252, 146], [244, 164]], 15),
@@ -1432,7 +1432,7 @@ const MAPS: Record<string, MapCfg> = {
 
 function ML({ l }: { l: MapLabel }) {
   return (
-    <text x={l.x} y={l.y} fontSize={l.size ?? 11} fontWeight={800} fill={l.color ?? "#12325e"}
+    <text x={l.x} y={l.y} fontSize={l.size ?? 11} fontWeight={800} fill={l.color ?? "#102947"}
       textAnchor="middle"
       transform={l.rotate ? `rotate(${l.rotate} ${l.x} ${l.y})` : undefined}
       style={{ fontFamily: "inherit", paintOrder: "stroke", stroke: "rgba(255,255,255,.8)", strokeWidth: 3 }}>
@@ -1442,20 +1442,20 @@ function ML({ l }: { l: MapLabel }) {
 }
 
 function WorldInset({ highlight, x, y }: { highlight: MapCfg["world"]; x: number; y: number }) {
-  const hot = "#dc2626"; const cold = "#94a3b8";
+  const hot = "#dc3545"; const cold = "#94a3b8";
   const na = highlight === "na" || highlight === "americas" ? hot : cold;
   const sa = highlight === "sa" || highlight === "americas" ? hot : cold;
   const au = highlight === "au" ? hot : cold;
   return (
     <g>
-      <rect x={x} y={y} width={76} height={46} rx={8} fill="#e0f2fe" stroke="#0369a1" strokeWidth={1.4} />
+      <rect x={x} y={y} width={76} height={46} rx={8} fill="#f2f6fa" stroke="#204c78" strokeWidth={1.4} />
       <path d={`M${x + 6} ${y + 16} L${x + 14} ${y + 8} L${x + 24} ${y + 10} L${x + 22} ${y + 18} L${x + 16} ${y + 22} L${x + 8} ${y + 20} Z`} fill={na} />
       <path d={`M${x + 18} ${y + 24} L${x + 26} ${y + 24} L${x + 24} ${y + 36} L${x + 20} ${y + 40} L${x + 17} ${y + 30} Z`} fill={sa} />
       <path d={`M${x + 34} ${y + 10} L${x + 44} ${y + 8} L${x + 46} ${y + 16} L${x + 38} ${y + 18} Z`} fill={cold} />
       <path d={`M${x + 38} ${y + 20} L${x + 46} ${y + 20} L${x + 44} ${y + 34} L${x + 39} ${y + 30} Z`} fill={cold} />
       <path d={`M${x + 48} ${y + 10} L${x + 66} ${y + 8} L${x + 68} ${y + 20} L${x + 54} ${y + 22} L${x + 48} ${y + 17} Z`} fill={cold} />
       <path d={`M${x + 58} ${y + 28} L${x + 68} ${y + 28} L${x + 67} ${y + 36} L${x + 59} ${y + 35} Z`} fill={au} />
-      <text x={x + 38} y={y + 58} fontSize={8.5} fontWeight={800} fill="#075985" textAnchor="middle"
+      <text x={x + 38} y={y + 58} fontSize={8.5} fontWeight={800} fill="#17395e" textAnchor="middle"
         style={{ fontFamily: "inherit", paintOrder: "stroke", stroke: "rgba(255,255,255,.85)", strokeWidth: 3 }}>
         موقعها في العالم
       </text>
@@ -1483,14 +1483,14 @@ function MapFigure({ spec }: { spec: MapSpec }) {
       <Svg label={`خريطة ${spec.region} وموقع الرقم ${spec.num} عليها`}>
         <defs>
           <linearGradient id={`sea${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#bae6fd" />
-            <stop offset="100%" stopColor="#38bdf8" />
+            <stop offset="0%" stopColor="#dce7f1" />
+            <stop offset="100%" stopColor="#aec5dc" />
           </linearGradient>
           <clipPath id={`land${uid}`}>
             {[...cfg.land, ...(cfg.islands ?? [])].map((d, i) => <path key={i} d={d} />)}
           </clipPath>
         </defs>
-        <rect x={4} y={4} width={352} height={232} rx={16} fill={`url(#sea${uid})`} stroke="#0369a1" strokeWidth={1.6} />
+        <rect x={4} y={4} width={352} height={232} rx={16} fill={`url(#sea${uid})`} stroke="#204c78" strokeWidth={1.6} />
         {[60, 120, 180, 240, 300].map((gx) => (
           <path key={gx} d={`M${gx} 6 Q ${gx + (gx < 180 ? -14 : 14)} 120 ${gx} 234`} fill="none" stroke="#ffffff" strokeOpacity={0.45} strokeWidth={1} strokeDasharray="4 5" />
         ))}
@@ -1499,73 +1499,73 @@ function MapFigure({ spec }: { spec: MapSpec }) {
         ))}
         <g clipPath={`url(#land${uid})`}>
           {cfg.tints.map((t, i) => <path key={i} d={t.d} fill={t.fill} fillOpacity={0.82} />)}
-          {cfg.plateau ? dots(cfg.plateau, "#92400e", 11) : null}
-          {cfg.desert ? dots(cfg.desert, "#b45309", 10) : null}
+          {cfg.plateau ? dots(cfg.plateau, "#913d00", 11) : null}
+          {cfg.desert ? dots(cfg.desert, "#b54b00", 10) : null}
           {cfg.borders.map((d, i) => (
-            <path key={i} d={d} fill="none" stroke="#7c2d12" strokeWidth={1.5} strokeDasharray="6 4" strokeLinecap="round" />
+            <path key={i} d={d} fill="none" stroke="#713000" strokeWidth={1.5} strokeDasharray="6 4" strokeLinecap="round" />
           ))}
           {(cfg.trees ?? []).map(([tx, ty], i) => (
-            <path key={i} d={`M${tx} ${ty - 7} L${tx + 5} ${ty + 4} L${tx - 5} ${ty + 4} Z`} fill="#15803d" opacity={0.85} />
+            <path key={i} d={`M${tx} ${ty - 7} L${tx + 5} ${ty + 4} L${tx - 5} ${ty + 4} Z`} fill="#16865c" opacity={0.85} />
           ))}
           {cfg.mountains.map(([mx, my], i) => (
             <g key={i}>
-              <path d={`M${mx - 7} ${my + 6} L${mx} ${my - 8} L${mx + 7} ${my + 6} Z`} fill="#a16207" stroke="#713f12" strokeWidth={1.1} strokeLinejoin="round" />
+              <path d={`M${mx - 7} ${my + 6} L${mx} ${my - 8} L${mx + 7} ${my + 6} Z`} fill="#913d00" stroke="#713000" strokeWidth={1.1} strokeLinejoin="round" />
               <path d={`M${mx - 2.6} ${my - 2.8} L${mx} ${my - 8} L${mx + 2.6} ${my - 2.8} L${mx} ${my - 0.6} Z`} fill="#ffffff" />
             </g>
           ))}
           {cfg.rivers.map((d, i) => (
-            <path key={i} d={d} fill="none" stroke="#0369a1" strokeWidth={2.6} strokeLinecap="round" />
+            <path key={i} d={d} fill="none" stroke="#204c78" strokeWidth={2.6} strokeLinecap="round" />
           ))}
           {(cfg.lakes ?? []).map((l, i) => (
-            <ellipse key={i} cx={l.cx} cy={l.cy} rx={l.rx} ry={l.ry} fill="#38bdf8" stroke="#0369a1" strokeWidth={1.2} />
+            <ellipse key={i} cx={l.cx} cy={l.cy} rx={l.rx} ry={l.ry} fill="#aec5dc" stroke="#204c78" strokeWidth={1.2} />
           ))}
         </g>
         {[...cfg.land, ...(cfg.islands ?? [])].map((d, i) => (
-          <path key={i} d={d} fill="none" stroke="#854d0e" strokeWidth={2.2} strokeLinejoin="round" />
+          <path key={i} d={d} fill="none" stroke="#913d00" strokeWidth={2.2} strokeLinejoin="round" />
         ))}
         {cfg.tropic ? (
           <g>
-            <line x1={8} y1={cfg.tropic.y} x2={352} y2={cfg.tropic.y} stroke="#dc2626" strokeWidth={1.4} strokeDasharray="9 6" opacity={0.75} />
-            <ML l={{ x: 304, y: cfg.tropic.y - 5, text: cfg.tropic.text, size: 9, color: "#b91c1c" }} />
+            <line x1={8} y1={cfg.tropic.y} x2={352} y2={cfg.tropic.y} stroke="#dc3545" strokeWidth={1.4} strokeDasharray="9 6" opacity={0.75} />
+            <ML l={{ x: 304, y: cfg.tropic.y - 5, text: cfg.tropic.text, size: 9, color: "#c22737" }} />
           </g>
         ) : null}
         {cfg.oceans.map((l, i) => <ML key={i} l={l} />)}
         {cfg.labels.map((l, i) => <ML key={i} l={l} />)}
         {/* العنوان */}
-        <rect x={26} y={8} width={278} height={22} rx={11} fill="#0c4a6e" opacity={0.92} />
+        <rect x={26} y={8} width={278} height={22} rx={11} fill="#0b1b32" opacity={0.92} />
         <text x={165} y={23.5} fontSize={11.5} fontWeight={900} fill="#ffffff" textAnchor="middle" style={{ fontFamily: "inherit" }}>
           {cfg.title}
         </text>
         {/* البوصلة */}
         <g transform="translate(330 56)">
-          <circle r={13} fill="#ffffff" fillOpacity={0.9} stroke="#0369a1" strokeWidth={1.4} />
-          <path d="M0 -11 L3.5 0 L0 11 L-3.5 0 Z" fill="#dc2626" />
-          <path d="M-11 0 L0 -3.5 L11 0 L0 3.5 Z" fill="#0369a1" opacity={0.75} />
-          <text x={0} y={-16} fontSize={9.5} fontWeight={900} fill="#b91c1c" textAnchor="middle" style={{ fontFamily: "inherit" }}>شمال</text>
+          <circle r={13} fill="#ffffff" fillOpacity={0.9} stroke="#204c78" strokeWidth={1.4} />
+          <path d="M0 -11 L3.5 0 L0 11 L-3.5 0 Z" fill="#dc3545" />
+          <path d="M-11 0 L0 -3.5 L11 0 L0 3.5 Z" fill="#204c78" opacity={0.75} />
+          <text x={0} y={-16} fontSize={9.5} fontWeight={900} fill="#c22737" textAnchor="middle" style={{ fontFamily: "inherit" }}>شمال</text>
         </g>
         {/* مقياس الرسم */}
         <g transform={`translate(${cfg.world === "americas" ? 252 : 268} 208)`}>
-          <rect x={0} y={0} width={34} height={6} fill="#12325e" />
-          <rect x={34} y={0} width={34} height={6} fill="#ffffff" stroke="#12325e" strokeWidth={1} />
-          <text x={0} y={-4} fontSize={8.5} fontWeight={800} fill="#12325e" textAnchor="middle" style={{ fontFamily: "inherit" }}>٠</text>
-          <text x={68} y={-4} fontSize={8.5} fontWeight={800} fill="#12325e" textAnchor="middle" style={{ fontFamily: "inherit" }}>{cfg.scale}</text>
-          <text x={34} y={17} fontSize={8.5} fontWeight={800} fill="#075985" textAnchor="middle" style={{ fontFamily: "inherit" }}>مقياس الرسم</text>
+          <rect x={0} y={0} width={34} height={6} fill="#102947" />
+          <rect x={34} y={0} width={34} height={6} fill="#ffffff" stroke="#102947" strokeWidth={1} />
+          <text x={0} y={-4} fontSize={8.5} fontWeight={800} fill="#102947" textAnchor="middle" style={{ fontFamily: "inherit" }}>٠</text>
+          <text x={68} y={-4} fontSize={8.5} fontWeight={800} fill="#102947" textAnchor="middle" style={{ fontFamily: "inherit" }}>{cfg.scale}</text>
+          <text x={34} y={17} fontSize={8.5} fontWeight={800} fill="#17395e" textAnchor="middle" style={{ fontFamily: "inherit" }}>مقياس الرسم</text>
         </g>
         <WorldInset highlight={cfg.world} x={insetAt[0]} y={insetAt[1]} />
         {/* الرقم المطلوب */}
-        <circle cx={spec.x} cy={spec.y} r={21} fill="#dc2626" opacity={0.22} />
-        <circle cx={spec.x} cy={spec.y} r={15} fill="#dc2626" stroke="#ffffff" strokeWidth={3} />
+        <circle cx={spec.x} cy={spec.y} r={21} fill="#dc3545" opacity={0.22} />
+        <circle cx={spec.x} cy={spec.y} r={15} fill="#dc3545" stroke="#ffffff" strokeWidth={3} />
         <text x={spec.x} y={spec.y + 6} fontSize={17} fontWeight={900} fill="#ffffff" textAnchor="middle" style={{ fontFamily: "inherit" }}>
           {spec.num}
         </text>
       </Svg>
       <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-bold text-[var(--dim)]">
-        <span><span className="text-[#a16207]">▲</span> جبال</span>
-        <span><span className="text-[#0369a1]">〜</span> أنهار وبحيرات</span>
-        <span><span className="text-[#15803d]">▲</span> غابات</span>
-        <span><span className="text-[#b45309]">•••</span> صحارى وهضاب</span>
-        <span><span className="text-[#7c2d12]">- -</span> حدود سياسية</span>
-        <span><span className="text-[#dc2626]">- -</span> مدار / خط استواء</span>
+        <span><span className="text-[#913d00]">▲</span> جبال</span>
+        <span><span className="text-[#204c78]">〜</span> أنهار وبحيرات</span>
+        <span><span className="text-[#16865c]">▲</span> غابات</span>
+        <span><span className="text-[#b54b00]">•••</span> صحارى وهضاب</span>
+        <span><span className="text-[#713000]">- -</span> حدود سياسية</span>
+        <span><span className="text-[#dc3545]">- -</span> مدار / خط استواء</span>
       </div>
     </Frame>
   );
@@ -1625,10 +1625,10 @@ function ArtFigure({ variant }: { variant: string }) {
   const collage = (x: number, label?: string) => (
     <g>
       <rect x={x} y={42} width={118} height={150} fill="var(--surface)" stroke={ACC} strokeWidth={2.4} rx={6} />
-      <circle cx={x + 38} cy={88} r={24} fill="#f59e0b" fillOpacity={0.75} />
-      <path d={`M ${x + 12} 178 L ${x + 58} 105 L ${x + 104} 178 Z`} fill="#059669" fillOpacity={0.6} />
-      <rect x={x + 66} y={58} width={36} height={30} fill="#db2777" fillOpacity={0.55} transform={`rotate(14 ${x + 84} 73)`} />
-      <path d={`M ${x + 14} 150 q 22 -18 44 0 q 22 18 44 0`} fill="none" stroke="#7c3aed" strokeWidth={4} />
+      <circle cx={x + 38} cy={88} r={24} fill="#ff9133" fillOpacity={0.75} />
+      <path d={`M ${x + 12} 178 L ${x + 58} 105 L ${x + 104} 178 Z`} fill="#16865c" fillOpacity={0.6} />
+      <rect x={x + 66} y={58} width={36} height={30} fill="#2b6194" fillOpacity={0.55} transform={`rotate(14 ${x + 84} 73)`} />
+      <path d={`M ${x + 14} 150 q 22 -18 44 0 q 22 18 44 0`} fill="none" stroke="#4a7eae" strokeWidth={4} />
       {label ? <T x={x + 59} y={216} size={15}>{label}</T> : null}
     </g>
   );
@@ -1641,9 +1641,9 @@ function ArtFigure({ variant }: { variant: string }) {
       desc: "المشغولة المعروضة مصنوعة من قطع مجمّعة ومخيطة بخياطة ظاهرة على الحواف، وهي خامة طبيعية تأتي من جلود الحيوانات.",
       body: (
         <Svg label="مشغولة من قطع مخيطة">
-          <path d="M 110 55 L 250 55 L 275 190 L 85 190 Z" fill="#b45309" fillOpacity={0.55} stroke="#92400e" strokeWidth={2.6} />
-          <path d="M 110 55 L 180 190 M 250 55 L 180 190 M 97 125 L 263 125" stroke="#92400e" strokeWidth={2.2} strokeDasharray="7 6" />
-          <circle cx={180} cy={92} r={20} fill="#d97706" fillOpacity={0.7} stroke="#92400e" strokeWidth={2.2} strokeDasharray="6 5" />
+          <path d="M 110 55 L 250 55 L 275 190 L 85 190 Z" fill="#b54b00" fillOpacity={0.55} stroke="#913d00" strokeWidth={2.6} />
+          <path d="M 110 55 L 180 190 M 250 55 L 180 190 M 97 125 L 263 125" stroke="#913d00" strokeWidth={2.2} strokeDasharray="7 6" />
+          <circle cx={180} cy={92} r={20} fill="#ed6a00" fillOpacity={0.7} stroke="#913d00" strokeWidth={2.2} strokeDasharray="6 5" />
         </Svg>
       ),
     },
@@ -1662,10 +1662,10 @@ function ArtFigure({ variant }: { variant: string }) {
       body: (
         <Svg label="أشكال هندسية">
           <rect x={48} y={70} width={92} height={62} fill={ACC2} fillOpacity={0.35} stroke={ACC} strokeWidth={2.6} />
-          <rect x={168} y={42} width={42} height={118} fill="#f59e0b" fillOpacity={0.4} stroke="#d97706" strokeWidth={2.6} />
-          <path d="M 238 132 L 282 58 L 326 132 Z" fill="#059669" fillOpacity={0.35} stroke="#059669" strokeWidth={2.6} />
-          <path d="M 70 205 L 108 152 L 146 205 Z" fill="#db2777" fillOpacity={0.3} stroke="#db2777" strokeWidth={2.6} />
-          <circle cx={262} cy={182} r={34} fill="#7c3aed" fillOpacity={0.3} stroke="#7c3aed" strokeWidth={2.6} />
+          <rect x={168} y={42} width={42} height={118} fill="#ff9133" fillOpacity={0.4} stroke="#ed6a00" strokeWidth={2.6} />
+          <path d="M 238 132 L 282 58 L 326 132 Z" fill="#16865c" fillOpacity={0.35} stroke="#16865c" strokeWidth={2.6} />
+          <path d="M 70 205 L 108 152 L 146 205 Z" fill="#2b6194" fillOpacity={0.3} stroke="#2b6194" strokeWidth={2.6} />
+          <circle cx={262} cy={182} r={34} fill="#4a7eae" fillOpacity={0.3} stroke="#4a7eae" strokeWidth={2.6} />
         </Svg>
       ),
     },
@@ -1674,10 +1674,10 @@ function ArtFigure({ variant }: { variant: string }) {
       body: (
         <Svg label="أشكال هندسية">
           <rect x={48} y={70} width={92} height={62} fill={ACC2} fillOpacity={0.35} stroke={ACC} strokeWidth={2.6} />
-          <rect x={168} y={42} width={42} height={118} fill="#f59e0b" fillOpacity={0.4} stroke="#d97706" strokeWidth={2.6} />
-          <path d="M 238 132 L 282 58 L 326 132 Z" fill="#059669" fillOpacity={0.35} stroke="#059669" strokeWidth={2.6} />
-          <path d="M 70 205 L 108 152 L 146 205 Z" fill="#db2777" fillOpacity={0.3} stroke="#db2777" strokeWidth={2.6} />
-          <ellipse cx={262} cy={182} rx={46} ry={30} fill="#7c3aed" fillOpacity={0.3} stroke="#7c3aed" strokeWidth={2.6} />
+          <rect x={168} y={42} width={42} height={118} fill="#ff9133" fillOpacity={0.4} stroke="#ed6a00" strokeWidth={2.6} />
+          <path d="M 238 132 L 282 58 L 326 132 Z" fill="#16865c" fillOpacity={0.35} stroke="#16865c" strokeWidth={2.6} />
+          <path d="M 70 205 L 108 152 L 146 205 Z" fill="#2b6194" fillOpacity={0.3} stroke="#2b6194" strokeWidth={2.6} />
+          <ellipse cx={262} cy={182} rx={46} ry={30} fill="#4a7eae" fillOpacity={0.3} stroke="#4a7eae" strokeWidth={2.6} />
         </Svg>
       ),
     },
@@ -1692,7 +1692,7 @@ function ArtFigure({ variant }: { variant: string }) {
           {Array.from({ length: 8 }, (_, r) =>
             Array.from({ length: 12 }, (_, c) => (
               <rect key={`${r}-${c}`} x={62 + c * 20} y={42 + r * 20} width={17} height={17} rx={3}
-                fill={["#2563eb", "#06b6d4", "#f59e0b", "#db2777", "#059669"][(r * 3 + c * 7) % 5]} fillOpacity={0.75} />
+                fill={["#2563eb", "#779fc5", "#ff9133", "#2b6194", "#16865c"][(r * 3 + c * 7) % 5]} fillOpacity={0.75} />
             )))}
         </Svg>
       ),
@@ -1736,11 +1736,11 @@ function ArtFigure({ variant }: { variant: string }) {
             ))}
           </g>
           <T x={98} y={220} size={15}>(1)</T>
-          <circle cx={262} cy={105} r={52} fill="#f59e0b" fillOpacity={0.3} stroke="#d97706" strokeWidth={2.4} />
+          <circle cx={262} cy={105} r={52} fill="#ff9133" fillOpacity={0.3} stroke="#ed6a00" strokeWidth={2.4} />
           <circle cx={244} cy={94} r={6} fill={INK} /><circle cx={280} cy={94} r={6} fill={INK} />
           <path d="M 240 128 q 22 16 44 0" fill="none" stroke={INK} strokeWidth={2.6} />
           {[[216, 52], [308, 52], [262, 36]].map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r={13} fill="#db2777" fillOpacity={0.55} stroke="#db2777" strokeWidth={2} />
+            <circle key={i} cx={x} cy={y} r={13} fill="#2b6194" fillOpacity={0.55} stroke="#2b6194" strokeWidth={2} />
           ))}
           <T x={262} y={220} size={15}>(2)</T>
         </Svg>
@@ -1751,9 +1751,9 @@ function ArtFigure({ variant }: { variant: string }) {
       body: (
         <Svg label="عمل من قصاصات ملصوقة">
           <path d="M 180 38 L 300 195 L 60 195 Z" fill={ACC2} fillOpacity={0.25} stroke={ACC} strokeWidth={2.4} />
-          <circle cx={180} cy={105} r={38} fill="#f59e0b" fillOpacity={0.6} stroke="#d97706" strokeWidth={2.2} />
-          <path d="M 92 195 L 150 128 L 205 195 Z" fill="#059669" fillOpacity={0.5} />
-          <path d="M 180 195 L 232 140 L 282 195 Z" fill="#db2777" fillOpacity={0.45} />
+          <circle cx={180} cy={105} r={38} fill="#ff9133" fillOpacity={0.6} stroke="#ed6a00" strokeWidth={2.2} />
+          <path d="M 92 195 L 150 128 L 205 195 Z" fill="#16865c" fillOpacity={0.5} />
+          <path d="M 180 195 L 232 140 L 282 195 Z" fill="#2b6194" fillOpacity={0.45} />
         </Svg>
       ),
     },
@@ -1781,7 +1781,7 @@ function ArtFigure({ variant }: { variant: string }) {
             <path d="M 138 168 L 152 196 L 180 196 M 180 78 L 158 78" />
             <path d="M 163 108 L 156 152" />
           </g>
-          <ellipse cx={168} cy={130} rx={7} ry={15} fill="#f59e0b" fillOpacity={0.8} />
+          <ellipse cx={168} cy={130} rx={7} ry={15} fill="#ff9133" fillOpacity={0.8} />
         </Svg>
       ),
     },

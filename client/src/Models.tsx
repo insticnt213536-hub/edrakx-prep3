@@ -25,14 +25,14 @@ export function ModelsHome({ boot }: { boot: Boot }) {
           الصف الثالث الإعدادي ٢٠٢٦/٢٠٢٧ — مكتوبة نصيًا بالكامل داخل المنصة، بحل كل سؤال وتصحيح فوري.
         </p>
         <div className="mt-4 flex flex-wrap gap-2 text-sm font-bold">
-          <span className="rounded-full bg-white/15 px-3 py-1.5">{arNum(boot.totals.models)} نموذجًا</span>
-          <span className="rounded-full bg-white/15 px-3 py-1.5">{arNum(boot.totals.questions)} سؤال</span>
-          <span className="rounded-full bg-white/15 px-3 py-1.5">١٥ لكل مادة أساسية</span>
-          <span className="rounded-full bg-white/15 px-3 py-1.5">١٠ لغير المضافة للمجموع</span>
-          <span className="flex items-center gap-1.5 rounded-full bg-cyan-300 px-3 py-1.5 font-black text-[#06324a]">
+          <span className="rounded-full on-navy-chip px-3 py-1.5">{arNum(boot.totals.models)} نموذجًا</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">{arNum(boot.totals.questions)} سؤال</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">١٥ لكل مادة أساسية</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">١٠ لغير المضافة للمجموع</span>
+          <span className="flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1.5 font-black text-[var(--on-accent)]">
             <Icon name="image" size={16} /> {arNum(FIGURE_COUNT)} سؤال كان معتمد على رسم وبقى رسمه موجود معاه
           </span>
-          <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 font-black">
+          <span className="flex items-center gap-1.5 rounded-full on-navy-chip px-3 py-1.5 font-black">
             <Icon name="science" size={16} /> خرائط ورسوم العلوم: {arNum(SCIENCE_FIGURE_COUNT)} سؤال علوم معاه خريطة أو رسم توضيحي
           </span>
         </div>
@@ -56,7 +56,7 @@ export function ModelsHome({ boot }: { boot: Boot }) {
             aria-label={`نماذج ${s.name}`}>
             <div className="flex items-center gap-3">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl"
-                style={{ background: `${s.color}22`, color: s.color }} aria-hidden><Icon name={s.icon} size={26} /></span>
+                style={{ background: `color-mix(in srgb, ${s.color} 14%, transparent)`, color: s.color }} aria-hidden><Icon name={s.icon} size={26} /></span>
               <div>
                 <p className="font-black leading-tight">{s.name}</p>
                 <p className="text-xs text-[var(--dim)]">{s.added ? "مادة أساسية مضافة للمجموع" : "غير مضافة للمجموع"}</p>
@@ -76,7 +76,7 @@ export function ModelsHome({ boot }: { boot: Boot }) {
         النماذج دي هي البيانات النصية الموثقة المتاحة من النماذج الاسترشادية الرسمية للعام ٢٠٢٦/٢٠٢٧
         (١٤٥ نموذجًا و٣٠٠٠ سؤال). الوزارة أعلنت بث نماذج إضافية عبر قناة «مدرستنا ٢»،
         وتقدر تتابع أحدث إصداراتها من موقع الوزارة الرسمي:{" "}
-        <a className="font-bold text-[var(--accent)] underline" href="https://moe.gov.eg/ar/prep3"
+        <a className="font-bold text-[var(--accent-strong)] underline" href="https://moe.gov.eg/ar/prep3"
           target="_blank" rel="noreferrer">moe.gov.eg/ar/prep3</a>
         {" "}— وأي نموذج جديد هيتضاف هنا نصيًا بنفس الطريقة.
       </p>
@@ -109,7 +109,7 @@ export function ModelList({ boot, subjectId }: { boot: Boot; subjectId: string }
         onClick={() => nav({ tab: "models" })}><Icon name="back" size={16} /> كل المواد</button>
       <div className="mt-4 flex items-center gap-3">
         <span className="flex h-14 w-14 items-center justify-center rounded-2xl"
-          style={{ background: `${subject.color}22`, color: subject.color }} aria-hidden><Icon name={subject.icon} size={30} /></span>
+          style={{ background: `color-mix(in srgb, ${subject.color} 14%, transparent)`, color: subject.color }} aria-hidden><Icon name={subject.icon} size={30} /></span>
         <div>
           <h1 className="text-2xl font-black">{subject.name}</h1>
           <p className="text-sm text-[var(--dim)]">
@@ -288,7 +288,7 @@ export function ModelSolver({ subjectId, index, mode }: {
         </div>
       )}
       <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-[var(--dim)]">
-        <Icon name="shield" size={15} className="text-[var(--accent)]" />
+        <Icon name="shield" size={15} className="text-[var(--accent-strong)]" />
         حل بنفسك: فتح الحل قبل الإجابة أو لصق إجابة أو الحل بسرعة مستحيلة بيخصم نقاط XP حتى لو علامة واحدة، وبيتسجل في سجل الخصم.
       </p>
 
@@ -300,16 +300,21 @@ export function ModelSolver({ subjectId, index, mode }: {
             {arNum(submitted.correct)} صح من {arNum(submitted.total)} سؤال اتجاوب عليه
             {submitted.xpEarned > 0 && <> — وكسبت {arNum(submitted.xpEarned)} نقطة XP</>}
           </p>
+          {submitted.xpEarned === 0 && (
+            <p className="mt-1 text-sm opacity-90">
+              ما كسبتش نقاط المرة دي لأن النقاط بتتحسب على التحسّن فوق أفضل نتيجة سابقة ليك في النموذج، ومن الأسئلة المصححة على السيرفر.
+            </p>
+          )}
           <p className="mt-1 text-sm opacity-90">
             {submitted.scorePct >= 85 ? "ممتاز! كمل على نفس المستوى"
               : submitted.scorePct >= 65 ? "كويس جدًا، راجع الغلطات وهتعدي"
               : "بداية كويسة، راجع الحلول تحت وجرّب تاني"}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button type="button" className="rounded-xl bg-white px-4 py-2 font-black text-[#0b2a63]"
+            <button type="button" className="btn-on-navy rounded-xl px-4 py-2 font-black"
               onClick={() => nav({ tab: "more", section: "mistakes" })}>راجع دفتر أخطائي</button>
             {index + 1 < 15 && (
-              <button type="button" className="rounded-xl bg-white/20 px-4 py-2 font-black text-white"
+              <button type="button" className="rounded-xl on-navy-chip px-4 py-2 font-black"
                 onClick={() => nav({ tab: "models", subject: subjectId, index: index + 1, mode })}>
                 النموذج اللي بعده <Icon name="forward" size={16} />
               </button>
@@ -406,7 +411,7 @@ export function ModelSolver({ subjectId, index, mode }: {
               )}
               {submitted && !q.options && (
                 <div className="mt-3 rounded-xl bg-[var(--surface2)] px-4 py-3">
-                  <p className="text-xs font-black text-[var(--accent)]">الحل النموذجي</p>
+                  <p className="text-xs font-black text-[var(--accent-strong)]">الحل النموذجي</p>
                   <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={q.answer} /></p>
                   {a.written.trim() && (
                     <WrittenGrade question={q.text} modelAnswer={q.answer} studentAnswer={a.written}
@@ -435,7 +440,7 @@ export function ModelSolver({ subjectId, index, mode }: {
                   ) : (
                     a.revealed || submitted ? (
                     <div className="rounded-xl bg-[var(--surface2)] px-4 py-3">
-                      <p className="text-xs font-black text-[var(--accent)]">الحل النموذجي</p>
+                      <p className="text-xs font-black text-[var(--accent-strong)]">الحل النموذجي</p>
                       <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={q.answer} /></p>
                       {!q.options && !submitted && (
                         <div className="mt-3 flex flex-wrap items-center gap-2">

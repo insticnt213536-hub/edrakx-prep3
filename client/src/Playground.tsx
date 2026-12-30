@@ -18,8 +18,8 @@ import { CODE_TRACKS, runnableKind, type CodeTrack } from "./catalog";
 const STARTERS: Record<string, string> = {
   python: 'grades = [90, 75, 88]\nname = input("اسمك إيه؟ ")\nprint("أهلًا", name)\nprint("المتوسط:", sum(grades) / len(grades))\nfor g in grades:\n    print("درجة:", g)',
   javascript: 'let grades = [90, 75, 88];\nlet name = input("اسمك إيه؟");\nconsole.log("أهلًا", name);\nlet sum = 0;\nfor (let g of grades) sum += g;\nconsole.log("المتوسط:", sum / grades.length);',
-  html: '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="utf-8">\n  <style>\n    body { font-family: sans-serif; text-align: center; background: #eef4ff; }\n    h1 { color: #2563eb; }\n    button { background: #06b6d4; color: white; border: 0;\n             padding: 10px 22px; border-radius: 14px; font-size: 17px; }\n  </style>\n</head>\n<body>\n  <h1>صفحتي الأولى</h1>\n  <p>أنا بتعلم برمجة في مَعْرِفَة | MA3REFA</p>\n  <button onclick="document.querySelector(\'h1\').textContent = \'برافو عليك!\'">اضغط هنا</button>\n</body>\n</html>',
-  css: '<style>\n  body { font-family: sans-serif; background: #0b2a63; text-align: center; padding: 40px; }\n  .card { background: white; border-radius: 24px; padding: 28px; max-width: 320px; margin: auto; }\n  h1 { color: #2563eb; }\n  .badge { background: #06b6d4; color: white; border-radius: 999px; padding: 4px 14px; }\n</style>\n<div class="card">\n  <h1>بطاقتي</h1>\n  <p>طالب ثالثة إعدادي بيتعلم CSS</p>\n  <span class="badge">مستوى مبتدئ</span>\n</div>',
+  html: '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n  <meta charset="utf-8">\n  <style>\n    body { font-family: sans-serif; text-align: center; background: #fdf6ea; }\n    h1 { color: #065f52; }\n    button { background: #07705f; color: #ffffff; border: 0;\n             padding: 10px 22px; border-radius: 14px; font-size: 17px; }\n  </style>\n</head>\n<body>\n  <h1>صفحتي الأولى</h1>\n  <p>أنا بتعلم برمجة في مَعْرِفَة | MA3REFA</p>\n  <button onclick="document.querySelector(\'h1\').textContent = \'برافو عليك!\'">اضغط هنا</button>\n</body>\n</html>',
+  css: '<style>\n  body { font-family: sans-serif; background: #065f52; text-align: center; padding: 40px; }\n  .card { background: white; border-radius: 24px; padding: 28px; max-width: 320px; margin: auto; }\n  h1 { color: #065f52; }\n  .badge { background: #ffa812; color: #065f52; border-radius: 999px; padding: 4px 14px; }\n</style>\n<div class="card">\n  <h1>بطاقتي</h1>\n  <p>طالب ثالثة إعدادي بيتعلم CSS</p>\n  <span class="badge">مستوى مبتدئ</span>\n</div>',
   sql: "CREATE TABLE students (name TEXT, score INT);\nINSERT INTO students VALUES ('Ahmed', 90), ('Mona', 80), ('Omar', 65);\nSELECT name, score FROM students WHERE score >= 80 ORDER BY score DESC;",
 };
 
@@ -51,7 +51,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
   const [stdin, setStdin] = useState("أحمد");
   const [result, setResult] = useState<RunResult | null>(null);
   const [preview, setPreview] = useState("");
-  const [runPayload, setRunPayload] = useState<{ runId: number; code: string; stdin: string } | null>(null);
+  const [runDoc, setRunDoc] = useState("");
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -138,7 +138,36 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
     if (track.runnable === "js") {
       const runId = ++runIdRef.current;
       setRunning(true); setResult(null);
-      setRunPayload({ runId, code, stdin });
+      const safeCode = code.replaceAll("</script", "<\\/script");
+      const harness = `<!doctype html><script>
+        const __lines = [];
+        const __fmt = (v) => {
+          if (typeof v === "string") return v;
+          try { const s = JSON.stringify(v); return s === undefined ? String(v) : s; }
+          catch { return String(v); }
+        };
+        for (const m of ["log", "info", "warn", "error", "debug"]) {
+          console[m] = (...a) => __lines.push(a.map(__fmt).join(" "));
+        }
+        const __inputs = ${JSON.stringify(stdin.split("\n"))};
+        let __inputIndex = 0;
+        const input = () => __inputs[__inputIndex++] ?? "";
+        const prompt = input;
+        (async () => {
+          let __error = "";
+          try {
+            await (async () => { ${safeCode} })();
+          } catch (err) {
+            __error = String(err && err.message ? err.message : err);
+          }
+          parent.postMessage({
+            edrakxRunId: ${runId},
+            stdout: __lines.join("\\n"),
+            stderr: __error,
+          }, "*");
+        })();
+      <\/script>`;
+      setRunDoc(harness);
       window.setTimeout(() => {
         if (runIdRef.current === runId) {
           setRunning((still) => {
@@ -148,7 +177,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
                 stderr: "الكود خد أكتر من ٥ ثواني ولسه ما خلّصش — غالبًا حلقة لا نهائية. راجع شرط توقف الحلقة.",
                 meta: "توقف تلقائي بعد ٥ ثوانٍ",
               });
-              setRunPayload(null);
+              setRunDoc("");
             }
             return false;
           });
@@ -198,7 +227,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
   return (
     <div ref={rootRef} id="code-playground" className="card scroll-mt-24 p-4">
       <h2 className="flex items-center gap-2 text-lg font-black">
-        <Icon name="terminal" size={22} className="text-[var(--accent)]" />
+        <Icon name="terminal" size={22} className="text-[var(--accent-strong)]" />
         مكان تجربة الأكواد — اكتب وشغّل وشوف النتيجة
       </h2>
       <p className="mt-1 text-sm leading-7 text-[var(--dim)]">
@@ -260,7 +289,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
           </span>
         )}
         {kind === "external" && (
-          <span className="flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3 py-1.5 text-[var(--accent)]">
+          <span className="flex items-center gap-1.5 rounded-full bg-[var(--surface2)] px-3 py-1.5 text-[var(--accent-strong)]">
             <Icon name="cloud" size={16} /> {track.name} بتتنفذ في بيئة Paiza.IO الخارجية المعزولة
           </span>
         )}
@@ -346,10 +375,10 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
 
       <div className="mt-4" aria-live="polite">
         <h3 className="flex items-center gap-2 font-black">
-          <Icon name="terminal" size={18} className="text-[var(--accent)]" /> نتيجة التشغيل
+          <Icon name="terminal" size={18} className="text-[var(--accent-strong)]" /> نتيجة التشغيل
         </h3>
         {running && (
-          <p className="mt-2 rounded-xl bg-[var(--navy)] p-4 font-mono text-sm text-cyan-100" role="status">
+          <p className="mt-2 rounded-xl bg-[var(--navy)] p-4 font-mono text-sm text-[var(--code-text)]" role="status">
             بيشتغل دلوقتي…
           </p>
         )}
@@ -359,8 +388,8 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
           </p>
         )}
         {result && (
-          <div className="mt-2 overflow-hidden rounded-xl bg-[var(--navy)] text-cyan-50">
-            <p className={`flex items-center gap-2 px-4 py-2 text-xs font-black ${result.ok ? "text-emerald-300" : "text-rose-300"}`}>
+          <div className="mt-2 overflow-hidden rounded-xl bg-[var(--navy)] text-[var(--code-text)]">
+            <p className={`flex items-center gap-2 px-4 py-2 text-xs font-black ${result.ok ? "text-[var(--code-good)]" : "text-[var(--code-bad)]"}`}>
               <Icon name={result.ok ? "check" : "alert"} size={15} />
               {result.ok ? "اشتغل بنجاح" : "فيه خطأ أو التشغيل غير متاح"} — {result.meta}
             </p>
@@ -369,7 +398,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
                 aria-label="مخرجات الكود">{result.stdout}</pre>
             )}
             {result.stderr && (
-              <pre dir="auto" className="whitespace-pre-wrap px-4 pb-3 font-mono text-sm leading-6 text-rose-200"
+              <pre dir="auto" className="whitespace-pre-wrap px-4 pb-3 font-mono text-sm leading-6 text-[var(--code-bad)]"
                 aria-label="أخطاء الكود">{result.stderr}</pre>
             )}
             {!result.stdout && !result.stderr && (
@@ -378,20 +407,15 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
           </div>
         )}
         {preview && (
-          <iframe key={preview} title={`معاينة نتيجة كود ${track.name}`} sandbox="allow-scripts"
-            src="/runner.html"
-            onLoad={(e) => e.currentTarget.contentWindow?.postMessage(
-              { type: "ma3refa-preview", html: preview }, "*")}
+          <iframe title={`معاينة نتيجة كود ${track.name}`} sandbox="allow-scripts"
+            srcDoc={preview}
             className="mt-3 h-72 w-full rounded-xl border border-[var(--border)] bg-white" />
         )}
       </div>
 
-      {runPayload && (
-        <iframe key={runPayload.runId} title="بيئة تشغيل JavaScript المعزولة" sandbox="allow-scripts"
-          src="/runner.html"
-          onLoad={(e) => e.currentTarget.contentWindow?.postMessage(
-            { type: "ma3refa-run", runId: runPayload.runId, code: runPayload.code, stdin: runPayload.stdin }, "*")}
-          className="hidden" aria-hidden />
+      {runDoc && (
+        <iframe title="بيئة تشغيل JavaScript المعزولة" sandbox="allow-scripts"
+          srcDoc={runDoc} className="hidden" aria-hidden />
       )}
     </div>
   );

@@ -147,7 +147,7 @@ export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string;
             <div className={`max-w-[92%] rounded-3xl px-4 py-3 sm:max-w-[80%] ${
               m.role === "user" ? "btn-grad rounded-br-md" : "card rounded-bl-md"}`}>
               {m.role === "ai" && (
-                <p className="mb-1 text-xs font-black text-[var(--accent)]">Ma3refa AI</p>
+                <p className="mb-1 text-xs font-black text-[var(--accent-strong)]">Ma3refa AI</p>
               )}
               <div className="prose-ai">{m.body}</div>
             </div>
@@ -210,6 +210,7 @@ export function ExamsHome({ boot }: { boot: Boot }) {
   const [difficulty, setDifficulty] = useState<"سهل" | "متوسط" | "صعب">("متوسط");
   const [qtype, setQtype] = useState<"mixed" | "mcq" | "truefalse" | "complete" | "essay">("mixed");
   const [exam, setExam] = useState<null | { type: string; text: string; options: string[]; correct: number; answer: string; explanation: string }[]>(null);
+  const [examId, setExamId] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [written, setWritten] = useState<Record<number, string>>({});
   const [selfGrades, setSelfGrades] = useState<Record<number, string>>({});
@@ -238,7 +239,7 @@ export function ExamsHome({ boot }: { boot: Boot }) {
       token: token ?? undefined, subject, topic, count, difficulty, qtype,
     }),
     onSuccess: (r) => {
-      setExam(r.questions); setAnswers({}); setWritten({}); setSelfGrades({}); setEssayGrades({}); setResult(null);
+      setExam(r.questions); setExamId(r.examId); setAnswers({}); setWritten({}); setSelfGrades({}); setEssayGrades({}); setResult(null);
       startedRef.current = Date.now(); setSeconds(0); setError("");
     },
     onError: (e) => setError(errMsg(e)),
@@ -248,21 +249,22 @@ export function ExamsHome({ boot }: { boot: Boot }) {
     mutationFn: async () => {
       const qs = exam ?? [];
       const isOpen = (q: (typeof qs)[number]) => q.type === "complete" || q.type === "essay" || q.options.length === 0;
-      const correct = Math.round(qs.reduce((n, q, i) => n + (isOpen(q)
-        ? (selfGrades[i] === "correct" ? 1 : selfGrades[i] === "partial" ? 0.5 : 0)
-        : answers[i] === q.correct ? 1 : 0), 0));
-      const mistakes = qs.flatMap((q, i) => {
-        if (isOpen(q))
-          return selfGrades[i] === "wrong"
-            ? [{ question: q.text, correctAnswer: q.answer, myAnswer: written[i] ?? "" }] : [];
-        return answers[i] !== undefined && answers[i] !== q.correct
-          ? [{ question: q.text, correctAnswer: q.options[q.correct] ?? q.answer, myAnswer: q.options[answers[i] ?? 0] ?? "" }]
-          : [];
-      });
+      /* التصحيح على السيرفر من نسخته المحفوظة من الامتحان؛
+         هنا بنبعت الإجابات بس، مش النتيجة. */
+      const mistakes = qs.flatMap((q, i) =>
+        isOpen(q) && selfGrades[i] === "wrong"
+          ? [{ question: q.text, correctAnswer: q.answer, myAnswer: written[i] ?? "" }]
+          : []);
       return api.submitAttempt({
         token: token ?? undefined, kind: "ai_exam", subject,
-        ref: topic || "عام", title: `امتحان تدريبي AI — ${subject}${topic ? ` (${topic})` : ""}`,
-        answers: [], clientTotal: qs.length, clientCorrect: correct, mistakes,
+        examId,
+        answers: qs.map((q, i) => ({
+          num: String(i),
+          chosen: answers[i] ?? -1,
+          selfGrade: (isOpen(q) ? (selfGrades[i] ?? "") : "") as "correct" | "partial" | "wrong" | "",
+        })),
+        elapsedSeconds: Math.floor((Date.now() - startedRef.current) / 1000),
+        mistakes,
       });
     },
     onSuccess: (r) => {
@@ -319,7 +321,7 @@ export function ExamsHome({ boot }: { boot: Boot }) {
         وتحليل أخطاء. الامتحانات الرسمية المحاكية الحقيقية هي النماذج الاسترشادية فوق.
       </p>
       <SectionTitle sub="أسئلة مولّدة بالذكاء الاصطناعي للتدريب — ليست أسئلة رسمية">
-        <Icon name="bot" size={24} className="text-[var(--accent)]" /> امتحان تدريبي بالذكاء الاصطناعي
+        <Icon name="bot" size={24} className="text-[var(--accent-strong)]" /> امتحان تدريبي بالذكاء الاصطناعي
       </SectionTitle>
       <div className="card space-y-3 p-4">
         <div>
@@ -445,8 +447,8 @@ export function ExamsHome({ boot }: { boot: Boot }) {
                 )}
                 {result && (
                   <p className="mt-3 rounded-xl bg-[var(--surface2)] px-4 py-3 text-sm leading-7">
-                    {q.answer && <><span className="font-black text-[var(--accent)]">الإجابة النموذجية: </span><MathText text={q.answer} /><br /></>}
-                    <span className="font-black text-[var(--accent)]">الشرح: </span>{q.explanation}
+                    {q.answer && <><span className="font-black text-[var(--accent-strong)]">الإجابة النموذجية: </span><MathText text={q.answer} /><br /></>}
+                    <span className="font-black text-[var(--accent-strong)]">الشرح: </span>{q.explanation}
                   </p>
                 )}
               </article>
@@ -463,7 +465,7 @@ export function ExamsHome({ boot }: { boot: Boot }) {
 
       </>)}
       {tab === "history" && (<>
-      <SectionTitle><Icon name="folder" size={24} className="text-[var(--accent)]" /> سجل محاولاتي</SectionTitle>
+      <SectionTitle><Icon name="folder" size={24} className="text-[var(--accent-strong)]" /> سجل محاولاتي</SectionTitle>
       {!token ? (
         <Empty icon="lock" title="سجّل دخولك عشان تشوف سجل محاولاتك"
           action={<button type="button" className="btn-grad rounded-xl px-5 py-2.5 font-black"
@@ -475,7 +477,7 @@ export function ExamsHome({ boot }: { boot: Boot }) {
         <div className="space-y-2">
           {attempts.data?.attempts.map((a) => (
             <div key={a.id} className="card flex items-center gap-3 p-3">
-              <span className="text-[var(--accent)]" aria-hidden><Icon name={a.kind === "daily" ? "sparkles" : a.kind === "ai_exam" ? "bot" : "models"} size={24} /></span>
+              <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={a.kind === "daily" ? "sparkles" : a.kind === "ai_exam" ? "bot" : "models"} size={24} /></span>
               <div className="flex-1">
                 <p className="font-bold leading-tight">{a.title}</p>
                 <p className="text-xs text-[var(--dim)]">

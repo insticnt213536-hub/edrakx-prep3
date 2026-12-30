@@ -10,6 +10,7 @@ import {
   ShieldCheck, Terminal, Database, Smartphone, Gamepad2, Cloud, GitBranch,
   WifiOff, Type, Trash2, Pause, RotateCcw, Volume2, Monitor, Server,
   ArrowLeft, ArrowRight, ArrowDown, ChevronLeft, Mail, MessageCircle, Heart,
+  Atom, SlidersHorizontal, Hand,
   type LucideIcon,
 } from "lucide-react";
 
@@ -74,6 +75,7 @@ const ICONS: Record<string, LucideIcon> = {
   users: Users, palette: Palette, languages: Languages,
   mail: Mail, message: MessageCircle, heart: Heart, pen: PenLine,
   copy: Copy,
+  atom: Atom, filter: SlidersHorizontal, hand: Hand,
   back: ArrowRight,
   forward: ArrowLeft,
   down: ArrowDown,

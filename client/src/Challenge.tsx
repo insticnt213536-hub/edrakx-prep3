@@ -24,7 +24,7 @@ export function ChallengeHome({ boot }: { boot: Boot }) {
     return (
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-black">
-          <Icon name="challenge" size={28} className="text-[var(--accent)]" /> تحدي صديق
+          <Icon name="challenge" size={28} className="text-[var(--accent-strong)]" /> تحدي صديق
         </h1>
         <div className="mt-4">
           <Empty icon="challenge" title="تحدّي صاحبك على نفس النموذج"
@@ -74,13 +74,13 @@ function ChallengeCard({ c, onOpen }: { c: Challenge; onOpen: (id: number) => vo
       aria-label={`فتح تحدي ${c.subjectName} النموذج ${c.modelIndex + 1}`}
       className="card w-full p-4 text-start transition hover:-translate-y-0.5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
           <Icon name="challenge" size={24} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-black">{c.subjectName} — النموذج {arNum(c.modelIndex + 1)}</p>
           <p className="text-xs font-bold text-[var(--dim)]">
-            كود الدعوة: <span dir="ltr" className="font-black text-[var(--accent)]">{c.code}</span>
+            كود الدعوة: <span dir="ltr" className="font-black text-[var(--accent-strong)]">{c.code}</span>
             {" — "}{statusLabel(c)}
           </p>
         </div>
@@ -102,7 +102,7 @@ function ChallengeCard({ c, onOpen }: { c: Challenge; onOpen: (id: number) => vo
               {p ? (
                 <>
                   <p className="flex items-center justify-center gap-1.5 font-black">
-                    <Icon name={p.avatar} size={18} className="text-[var(--accent)]" />
+                    <Icon name={p.avatar} size={18} className="text-[var(--accent-strong)]" />
                     {p.displayName}{p.isMe ? " (انت)" : ""}
                   </p>
                   <p className="text-sm font-bold text-[var(--dim)]">
@@ -182,7 +182,7 @@ function CreateChallenge({ boot, onOpen }: { boot: Boot; onOpen: (id: number) =>
   return (
     <div className="card mt-4 p-5">
       <h2 className="flex items-center gap-2 text-lg font-black">
-        <Icon name="plus" size={22} className="text-[var(--accent)]" /> تحدي جديد
+        <Icon name="plus" size={22} className="text-[var(--accent-strong)]" /> تحدي جديد
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
         اختر المادة والنموذج وعدد الطلاب ووقت التحدي قبل ما يبدأ، وهنعملك كود دعوة تبعته لهم. كلكم هتحلوا نفس النموذج بالظبط.
@@ -255,7 +255,7 @@ function CreateChallenge({ boot, onOpen }: { boot: Boot; onOpen: (id: number) =>
       ) : (
         <p className="mt-2 text-sm font-bold text-[var(--dim)]">
           لسه ما عندكش أصدقاء في المنصة.{" "}
-          <button type="button" className="font-black text-[var(--accent)]"
+          <button type="button" className="font-black text-[var(--accent-strong)]"
             onClick={() => nav({ tab: "ecosystem", section: "friends" })}>
             ضيف أصدقاءك من هنا
           </button>{" "}
@@ -292,7 +292,7 @@ function JoinChallenge({ onOpen }: { onOpen: (id: number) => void }) {
       setError(""); join.mutate();
     }}>
       <h2 className="flex items-center gap-2 text-lg font-black">
-        <Icon name="users" size={22} className="text-[var(--accent)]" /> انضم لتحدي صاحبك
+        <Icon name="users" size={22} className="text-[var(--accent-strong)]" /> انضم لتحدي صاحبك
       </h2>
       <label className="mt-4 block text-sm font-bold" htmlFor="challenge-code">كود الدعوة</label>
       <input {...FIELDS.joinChallenge.code} id="challenge-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())}
@@ -436,24 +436,24 @@ function ChallengeRoom({ id, onBack }: { id: number; onBack: () => void }) {
           . النتيجة بتتحدث مباشرة كل ما حد يسلّم.
         </p>
         {secondsLeft !== null && !me?.finished && (
-          <p className={`mt-3 inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 font-black ${secondsLeft <= 60 ? "bg-[var(--bad)] text-white" : "bg-white text-[#0b2a63]"}`}
+          <p className={`mt-3 inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 font-black ${secondsLeft <= 60 ? "bg-[var(--error)] text-white" : "btn-on-navy"}`}
             role="timer" aria-label={`الوقت الباقي في التحدي ${Math.floor(secondsLeft / 60)} دقيقة و${secondsLeft % 60} ثانية`}>
             <Icon name="timer" size={19} />
             الوقت الباقي: {String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:{String(secondsLeft % 60).padStart(2, "0")}
           </p>
         )}
         {c.isCreator && c.status === "waiting" && c.participants.length >= 2 && (
-          <button type="button" className="mt-3 flex items-center gap-1.5 rounded-2xl bg-white px-4 py-2.5 font-black text-[#0b2a63]"
+          <button type="button" className="mt-3 flex items-center gap-1.5 btn-on-navy rounded-2xl px-4 py-2.5 font-black"
             disabled={startNow.isPending} onClick={() => startNow.mutate()}>
             <Icon name="play" size={18} />
             ابدأ التحدي دلوقتي بالعدد الحالي ({arNum(c.participants.length)} طلاب)
           </button>
         )}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="rounded-2xl bg-white px-4 py-2.5 font-black text-[#0b2a63]">
+          <span className="btn-on-navy rounded-2xl px-4 py-2.5 font-black">
             كود الدعوة: <span dir="ltr" className="tracking-[0.25em]">{c.code}</span>
           </span>
-          <button type="button" className="flex items-center gap-1.5 rounded-2xl bg-white/20 px-4 py-2.5 font-black text-white"
+          <button type="button" className="flex items-center gap-1.5 rounded-2xl on-navy-chip px-4 py-2.5 font-black"
             aria-label="نسخ كود دعوة التحدي"
             onClick={async () => {
               try { await navigator.clipboard.writeText(c.code); setCopied(true); }
@@ -471,14 +471,14 @@ function ChallengeRoom({ id, onBack }: { id: number; onBack: () => void }) {
             <div key={i} className={`card p-4 text-center ${p && c.status === "done" && !c.draw && c.winnerNames[0] === p.displayName ? "border-2 !border-[var(--accent)]" : ""}`}>
               {p ? (
                 <>
-                  <p className="flex justify-center text-[var(--accent)]" aria-hidden><Icon name={p.avatar} size={34} /></p>
+                  <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name={p.avatar} size={34} /></p>
                   <p className="mt-1 font-black">{p.displayName}{p.isMe ? " (انت)" : ""}</p>
                   {p.finished ? (
                     <>
                       <p className="text-3xl font-black">{arNum(p.scorePct)}٪</p>
                       <p className="text-xs font-bold text-[var(--dim)]">{arNum(p.correct)} صح من {arNum(p.total)}</p>
                       {c.status === "done" && !c.draw && c.winnerNames[0] === p.displayName && (
-                        <p className="mt-1 flex items-center justify-center gap-1 font-black text-[var(--accent)]">
+                        <p className="mt-1 flex items-center justify-center gap-1 font-black text-[var(--accent-strong)]">
                           <Icon name="trophy" size={17} /> الفائز
                         </p>
                       )}
@@ -503,7 +503,7 @@ function ChallengeRoom({ id, onBack }: { id: number; onBack: () => void }) {
 
       {c.status === "done" && (
         <div className="card mt-4 p-5 text-center" role="status">
-          <p className="flex justify-center text-[var(--accent)]" aria-hidden>
+          <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden>
             <Icon name={c.draw ? "users" : "trophy"} size={40} />
           </p>
           <p className="mt-2 text-xl font-black">

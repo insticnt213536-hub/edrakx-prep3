@@ -63,7 +63,7 @@ function Hub() {
         {items.map((it) => (
           <button key={it.title} type="button" className="card flex items-center gap-3 p-4 text-start transition hover:-translate-y-0.5"
             aria-label={`فتح ${it.title}`} onClick={() => nav(it.route)}>
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
               <Icon name={it.icon} size={26} />
             </span>
             <span>
@@ -75,8 +75,8 @@ function Hub() {
       </div>
       <SectionTitle>خدمات لسه محتاجة إعداد خارجي</SectionTitle>
       <div className="card p-4 text-sm leading-7">
-        <p>بصراحة ومن غير أزرار شكلية: تسجيل الدخول بـGoogle محتاج Google Client ID من صاحب المنصة،
-        والمحادثة الصوتية واستضافة فيديوهات الكورسات والدفع الإلكتروني محتاجة حسابات ومفاتيح خارجية.
+        <p>بصراحة ومن غير أزرار شكلية: تسجيل الدخول بـGoogle شغال من شاشة الدخول،
+        لكن المحادثة الصوتية واستضافة فيديوهات الكورسات والدفع الإلكتروني محتاجة حسابات ومفاتيح خارجية.
         أول ما تتوفر هتتفعل هنا. كل اللي فوق شغال فعليًا دلوقتي.</p>
       </div>
     </div>
@@ -119,7 +119,7 @@ function Projects() {
         setError(""); create.mutate();
       }}>
         <h2 className="flex items-center gap-2 text-lg font-black">
-          <Icon name="rocket" size={22} className="text-[var(--accent)]" /> اعرض مشروعك
+          <Icon name="rocket" size={22} className="text-[var(--accent-strong)]" /> اعرض مشروعك
         </h2>
         <label className="mt-3 block text-sm font-bold" htmlFor="proj-title">عنوان المشروع</label>
         <input {...FIELDS.createProject.title} id="proj-title" value={title} onChange={(e) => setTitle(e.target.value)}
@@ -169,7 +169,7 @@ function Projects() {
                   </button>
                   {p.link && (
                     <a href={p.link} target="_blank" rel="noreferrer"
-                      className="chip rounded-full px-3 py-1.5 text-sm font-black text-[var(--accent)]">
+                      className="chip rounded-full px-3 py-1.5 text-sm font-black text-[var(--accent-strong)]">
                       افتح المشروع
                     </a>
                   )}
@@ -225,7 +225,7 @@ function Community() {
         setError(""); create.mutate();
       }}>
         <h2 className="flex items-center gap-2 text-lg font-black">
-          <Icon name="users" size={22} className="text-[var(--accent)]" /> اسأل المجتمع
+          <Icon name="users" size={22} className="text-[var(--accent-strong)]" /> اسأل المجتمع
         </h2>
         <label className="mt-3 block text-sm font-bold" htmlFor="post-title">سؤالك</label>
         <input {...FIELDS.createPost.title} id="post-title" value={title} onChange={(e) => setTitle(e.target.value)}
@@ -335,7 +335,7 @@ export function Friends() {
         setError(""); setNotice(""); search.mutate(query.trim());
       }}>
         <h2 className="flex items-center gap-2 text-lg font-black">
-          <Icon name="search" size={22} className="text-[var(--accent)]" /> دوّر على صديق وضيفه
+          <Icon name="search" size={22} className="text-[var(--accent-strong)]" /> دوّر على صديق وضيفه
         </h2>
         <div className="mt-3 flex gap-2">
           <input {...FIELDS.searchStudents.query} value={query} aria-label="اسم الصديق أو اسم المستخدم"
@@ -351,7 +351,7 @@ export function Friends() {
             {search.data.students.length === 0 && <p className="text-sm font-bold text-[var(--dim)]">ما لقيناش طالب بالاسم ده.</p>}
             {search.data.students.map((s) => (
               <div key={s.id} className="flex items-center gap-3 rounded-xl bg-[var(--surface2)] px-3 py-2.5">
-                <span className="text-[var(--accent)]" aria-hidden><Icon name={s.avatar} size={24} /></span>
+                <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={s.avatar} size={24} /></span>
                 <span className="flex-1">
                   <span className="block font-black">{s.displayName}</span>
                   <span className="block text-xs font-bold text-[var(--dim)]" dir="ltr">@{s.username}</span>
@@ -380,7 +380,7 @@ export function Friends() {
           <div className="grid gap-3 sm:grid-cols-2">
             {friends.data.friends.map((f) => (
               <div key={f.id} className="card flex items-center gap-3 p-4">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
                   <Icon name={f.avatar} size={26} />
                 </span>
                 <span className="flex-1">
@@ -389,7 +389,7 @@ export function Friends() {
                     <span dir="ltr">@{f.username}</span> — {arNum(f.xp)} XP
                   </span>
                 </span>
-                <button type="button" className="chip rounded-full px-3 py-1.5 text-sm font-black text-[var(--accent)]"
+                <button type="button" className="chip rounded-full px-3 py-1.5 text-sm font-black text-[var(--accent-strong)]"
                   aria-label={`تحدي ${f.displayName}`} onClick={() => nav({ tab: "challenge" })}>
                   تحدّاه
                 </button>
@@ -462,7 +462,7 @@ export function Messages() {
           <div className="mt-4 space-y-3">
             {inbox.data.friendRequests.map((r) => (
               <article key={`f${r.id}`} className="card flex flex-wrap items-center gap-3 p-4">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
                   <Icon name={r.avatar} size={26} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -479,7 +479,7 @@ export function Messages() {
             ))}
             {inbox.data.challengeInvites.map((inv) => (
               <article key={`c${inv.id}`} className="card flex flex-wrap items-center gap-3 p-4">
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent)]" aria-hidden>
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
                   <Icon name="challenge" size={26} />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -545,7 +545,7 @@ function LearningPath() {
     <div className="mt-4">
       <div className="card p-5">
         <h2 className="flex items-center gap-2 text-lg font-black">
-          <Icon name="target" size={22} className="text-[var(--accent)]" /> اختر هدفك وهنبني لك مسار
+          <Icon name="target" size={22} className="text-[var(--accent-strong)]" /> اختر هدفك وهنبني لك مسار
         </h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="هدف التعلم">
           {GOALS.map((g) => (
@@ -576,7 +576,7 @@ function LearningPath() {
         {done && (
           <div className="mt-3 rounded-xl bg-[var(--surface2)] px-4 py-3 font-bold" role="status">
             {done}
-            <button type="button" className="ms-2 font-black text-[var(--accent)]"
+            <button type="button" className="ms-2 font-black text-[var(--accent-strong)]"
               onClick={() => nav({ tab: "planner" })}>افتح المخطط</button>
           </div>
         )}
@@ -626,7 +626,7 @@ function Creator() {
         setError(""); setNotice(""); submit.mutate();
       }}>
         <h2 className="flex items-center gap-2 text-lg font-black">
-          <Icon name="pen" size={22} className="text-[var(--accent)]" /> صانع الكورسات — انشر درسك
+          <Icon name="pen" size={22} className="text-[var(--accent-strong)]" /> صانع الكورسات — انشر درسك
         </h2>
         <p className="mt-1 text-sm text-[var(--dim)]">
           اكتب درسًا بشرح حقيقي وأمثلة، وابعته للمراجعة. بعد اعتماد الإدارة هيتنشر هنا باسمك لكل الطلاب.
