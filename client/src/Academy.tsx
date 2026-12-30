@@ -138,9 +138,9 @@ function CourseView({ course, boot, backLabel, onBack, tryTrackKey }: {
   const downloadCert = () => {
     if (!shownCert || !boot.student) return;
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>شهادة إتمام</title></head>` +
-      `<body style="font-family:sans-serif;text-align:center;padding:60px;background:#fdf6ea">` +
-      `<div style="background:#fff;border:4px solid #07705f;outline:2px solid #065f52;outline-offset:-14px;border-radius:24px;padding:48px">` +
-      `<h1 style="color:#065f52">مَعْرِفَة | MA3REFA — شهادة إتمام</h1>` +
+      `<body style="font-family:sans-serif;text-align:center;padding:60px;background:#050d2b">` +
+      `<div style="background:#fff;border:4px solid #f97316;outline:2px solid #0a1a47;outline-offset:-14px;border-radius:24px;padding:48px">` +
+      `<h1 style="color:#0a1a47">مَعْرِفَة | MA3REFA — شهادة إتمام</h1>` +
       `<p>تشهد منصة مَعْرِفَة | MA3REFA أن الطالب</p><h2>${boot.student.displayName}</h2>` +
       `<p>أتمّ بنجاح كورس</p><h2>${shownCert.courseTitle}</h2>` +
       `<p>كود الشهادة: ${shownCert.code}</p>` +

@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#fdf6ea" />
+    <meta name="theme-color" content="#050d2b" />
     <script>
-      // التصميم ٢٩: طبّق المظهر المحفوظ قبل أول رسم عشان ما يحصلش وميض
+      // التصميم ٣٠: طبّق المظهر المحفوظ قبل أول رسم عشان ما يحصلش وميض
       (function () {
         var saved = null;
         try { saved = localStorage.getItem("edrakx-theme"); } catch (e) {}
@@ -14,7 +14,7 @@
           : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
         document.documentElement.dataset.theme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "dark" ? "#052e2b" : "#fdf6ea");
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#03081f" : "#050d2b");
       })();
     </script>
     <meta
