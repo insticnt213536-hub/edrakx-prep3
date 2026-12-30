@@ -3,7 +3,7 @@
    والعلاقات المذكورة فيهما)، وليس صورة من ورقة الامتحان؛ لذلك قد لا يكون
    بمقياس رسم، لكنه يحمل كل البيانات اللازمة للحل. */
 
-import { Fragment } from "react";
+import { Fragment, useId } from "react";
 import { Icon } from "./icons";
 
 type Pt = [number, number];
@@ -23,15 +23,15 @@ const INK = "var(--text)";
 const ACC = "var(--accent)";
 const ACC2 = "var(--accent2)";
 
-function Frame({ children, desc, en }: { children: React.ReactNode; desc?: string; en?: boolean }) {
+function Frame({ children, desc, en, note }: { children: React.ReactNode; desc?: string; en?: boolean; note?: string }) {
   return (
     <figure className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface2)]/50 px-3 py-3">
       {children}
       <figcaption className="mt-2 text-xs font-semibold leading-6 text-[var(--dim)]">
         {desc ? <span className="block text-[var(--text)]">{desc}</span> : null}
-        {en
+        {note ?? (en
           ? "Figure redrawn from the data in the question and its model solution (not necessarily to scale)."
-          : "الشكل مرسوم من معطيات السؤال وحلّه النموذجي — مش شرط يكون بمقياس رسم، لكن كل الأطوال والزوايا اللازمة للحل مكتوبة عليه."}
+          : "الشكل مرسوم من معطيات السؤال وحلّه النموذجي — مش شرط يكون بمقياس رسم، لكن كل الأطوال والزوايا اللازمة للحل مكتوبة عليه.")}
       </figcaption>
     </figure>
   );
@@ -1233,48 +1233,340 @@ const G = {
 
 interface MapSpec { region: string; x: number; y: number; num: string; desc: string }
 
-const CONTINENT_PATHS: Record<string, string[]> = {
-  // أمريكا الشمالية: ألاسكا غربًا، كندا شمالًا، الساحل الشرقي، فلوريدا، خليج المكسيك، المكسيك وأمريكا الوسطى جنوبًا
-  "أمريكا الشمالية": [
-    "M42 98 L58 72 L92 52 L140 40 L205 36 L258 44 L292 58 L306 82 L290 100 L298 122 L282 146 L292 170 L276 176 L258 160 L232 168 L208 176 L192 198 L178 216 L166 200 L158 172 L128 152 L98 142 L68 128 L46 116 Z",
-  ],
-  // أمريكا الجنوبية: ساحل غربي مستقيم (الأنديز)، نتوء البرازيل شرقًا، وتضيق تدريجي جنوبًا
-  "أمريكا الجنوبية": [
-    "M88 78 L128 56 L188 50 L242 66 L272 96 L258 132 L224 164 L198 204 L182 228 L168 226 L156 188 L128 152 L100 128 L82 102 Z",
-  ],
-  // الأمريكتان معًا
-  "الأمريكتان": [
-    "M52 96 L84 56 L148 38 L224 40 L276 54 L292 80 L266 100 L240 108 L214 126 L194 142 L178 128 L148 118 L108 112 L72 108 Z",
-    "M150 142 L206 132 L256 146 L250 176 L216 206 L196 230 L180 202 L160 172 L144 156 Z",
-  ],
-  // أستراليا: رأس يورك شمال شرق، الساحل الشرقي، الخليج الجنوبي، والساحل الغربي
-  "أستراليا": [
-    "M66 116 L88 82 L132 64 L196 58 L238 44 L252 30 L260 52 L284 88 L288 128 L272 164 L236 186 L176 192 L122 186 L84 162 L64 138 Z",
-  ],
+/* خرائط الدراسات بأسلوب الأطلس المدرسي: تقسيم سياسي ملوّن + مظاهر سطح
+   (جبال وأنهار وسهول وصحارى) + محيطات ومدارات وبوصلة ومقياس رسم وخريطة
+   موقع مصغّرة في العالم. الأسماء المكتوبة أسماء دول ومحيطات ومواضع عامة،
+   واسم المظهر اللي عليه الرقم مش مكتوب عشان الطالب يفتكره بنفسه. */
+
+interface MapLabel { x: number; y: number; text: string; size?: number; color?: string; rotate?: number }
+interface MapCfg {
+  title: string;
+  land: string[];
+  islands?: string[];
+  tints: { d: string; fill: string }[];
+  borders: string[];
+  labels: MapLabel[];
+  oceans: MapLabel[];
+  mountains: Pt[];
+  trees?: Pt[];
+  rivers: string[];
+  lakes?: { cx: number; cy: number; rx: number; ry: number }[];
+  desert?: { x: number; y: number; w: number; h: number };
+  plateau?: { x: number; y: number; w: number; h: number };
+  tropic?: { y: number; text: string };
+  scale: string;
+  world: "na" | "sa" | "americas" | "au";
+}
+
+const chain = (pts: Pt[], step: number): Pt[] => {
+  const out: Pt[] = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i] ?? [0, 0]; const b = pts[i + 1] ?? [0, 0];
+    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let k = 0; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
+  }
+  const last = pts[pts.length - 1];
+  if (last) out.push(last);
+  return out;
 };
 
-function MapFigure({ spec }: { spec: MapSpec }) {
-  const paths = CONTINENT_PATHS[spec.region] ?? [];
+const MAPS: Record<string, MapCfg> = {
+  "أمريكا الشمالية": {
+    title: "أمريكا الشمالية — التقسيم السياسي ومظاهر السطح",
+    land: ["M22 98 L34 78 L52 70 L64 56 L86 58 L102 46 L128 50 L148 38 L176 44 L198 34 L222 42 L232 58 L246 66 L254 52 L272 44 L292 50 L300 64 L290 78 L304 94 L294 110 L290 130 L282 148 L294 172 L281 173 L267 152 L241 159 L220 166 L216 184 L204 198 L190 216 L178 224 L172 206 L176 188 L163 171 L139 160 L117 147 L97 131 L74 117 L50 110 L30 107 Z"],
+    islands: ["M292 40 L318 34 L332 48 L326 70 L308 82 L294 68 L288 52 Z", "M70 44 L92 38 L100 48 L84 56 L68 52 Z"],
+    tints: [
+      { d: "M16 28 L334 28 L334 104 L292 100 L268 92 L254 100 L238 92 L214 98 L150 95 L96 97 L62 101 L16 106 Z", fill: "#f6c453" },
+      { d: "M62 101 L96 97 L150 95 L214 98 L238 92 L254 100 L268 92 L292 100 L306 112 L298 178 L250 166 L214 168 L186 164 L150 158 L118 148 L92 128 L70 114 Z", fill: "#7bc47f" },
+      { d: "M118 148 L150 158 L186 164 L214 168 L216 184 L204 198 L190 218 L176 226 L170 204 L176 188 L162 170 L139 160 Z", fill: "#f49ac1" },
+      { d: "M288 30 L340 30 L340 90 L292 90 Z", fill: "#dbeafe" },
+    ],
+    borders: [
+      "M66 100 L120 94 L214 98 L238 92 L254 100 L268 92 L292 100",
+      "M118 148 L150 158 L186 164 L214 168",
+    ],
+    labels: [
+      { x: 124, y: 66, text: "كندا", size: 14 },
+      { x: 52, y: 88, text: "ألاسكا", size: 9 },
+      { x: 232, y: 138, text: "الولايات المتحدة", size: 11 },
+      { x: 152, y: 180, text: "المكسيك", size: 11 },
+      { x: 312, y: 60, text: "جرينلاند", size: 8.5 },
+      { x: 196, y: 212, text: "أمريكا الوسطى", size: 8.5 },
+    ],
+    oceans: [
+      { x: 46, y: 138, text: "المحيط الهادي", size: 10.5, color: "#075985" },
+      { x: 322, y: 140, text: "المحيط", size: 10.5, color: "#075985" },
+      { x: 322, y: 154, text: "الأطلنطي", size: 10.5, color: "#075985" },
+      { x: 180, y: 22, text: "المحيط القطبي الشمالي", size: 10, color: "#075985" },
+      { x: 238, y: 190, text: "خليج المكسيك", size: 9.5, color: "#075985" },
+    ],
+    mountains: [
+      ...chain([[86, 66], [98, 92], [106, 118], [118, 142]], 13),
+      ...chain([[286, 94], [280, 116], [274, 138]], 12),
+    ],
+    trees: chain([[120, 76], [170, 70], [220, 72]], 16),
+    rivers: ["M212 100 C 202 116, 196 128, 200 144 C 203 156, 210 162, 218 166"],
+    lakes: [
+      { cx: 240, cy: 92, rx: 11, ry: 5 }, { cx: 258, cy: 98, rx: 9, ry: 5 },
+      { cx: 228, cy: 102, rx: 8, ry: 4.5 }, { cx: 246, cy: 62, rx: 10, ry: 13 },
+    ],
+    desert: { x: 118, y: 132, w: 34, h: 22 },
+    plateau: { x: 238, y: 44, w: 34, h: 30 },
+    tropic: { y: 168, text: "مدار السرطان" },
+    scale: "١٠٠٠ كم",
+    world: "na",
+  },
+  "أمريكا الجنوبية": {
+    title: "أمريكا الجنوبية — التقسيم السياسي ومظاهر السطح",
+    land: ["M84 66 L112 50 L150 44 L196 48 L234 60 L264 80 L278 104 L262 130 L234 154 L212 184 L196 216 L184 232 L172 230 L164 198 L146 166 L120 142 L98 122 L82 100 Z"],
+    tints: [
+      { d: "M140 74 L196 66 L250 74 L282 104 L262 132 L234 154 L226 160 L176 138 L140 96 Z", fill: "#7bc47f" },
+      { d: "M140 140 L226 160 L212 196 L196 234 L168 234 L150 180 Z", fill: "#f6c453" },
+      { d: "M76 44 L150 40 L140 96 L120 142 L146 166 L164 198 L168 234 L150 234 L96 140 L76 96 Z", fill: "#f49ac1" },
+      { d: "M80 62 L112 48 L152 44 L198 48 L196 66 L140 74 L120 74 L96 70 Z", fill: "#93c5fd" },
+    ],
+    borders: [
+      "M140 96 L176 138 L226 160",
+      "M150 180 L212 196",
+      "M120 74 L176 74",
+      "M146 166 L150 180 L164 198",
+    ],
+    labels: [
+      { x: 216, y: 104, text: "البرازيل", size: 14 },
+      { x: 190, y: 196, text: "الأرجنتين", size: 10.5 },
+      { x: 122, y: 112, text: "بيرو", size: 10 },
+      { x: 112, y: 66, text: "كولومبيا", size: 9.5 },
+      { x: 168, y: 62, text: "فنزويلا", size: 9.5 },
+      { x: 152, y: 208, text: "تشيلي", size: 9.5, rotate: -72 },
+    ],
+    oceans: [
+      { x: 42, y: 140, text: "المحيط", size: 10.5, color: "#075985" },
+      { x: 42, y: 154, text: "الهادي", size: 10.5, color: "#075985" },
+      { x: 316, y: 128, text: "المحيط", size: 10.5, color: "#075985" },
+      { x: 316, y: 142, text: "الأطلنطي", size: 10.5, color: "#075985" },
+      { x: 180, y: 26, text: "البحر الكاريبي", size: 10, color: "#075985" },
+    ],
+    mountains: chain([[96, 62], [100, 92], [108, 122], [126, 150], [146, 178], [162, 206]], 13),
+    trees: chain([[150, 84], [196, 80], [238, 86]], 17),
+    rivers: [
+      "M118 92 C 156 82, 196 86, 232 80 C 248 78, 260 82, 270 90",
+      "M196 150 C 200 172, 198 192, 204 210",
+    ],
+    desert: { x: 118, y: 140, w: 26, h: 26 },
+    plateau: { x: 206, y: 112, w: 52, h: 40 },
+    tropic: { y: 96, text: "خط الاستواء" },
+    scale: "١٠٠٠ كم",
+    world: "sa",
+  },
+  "الأمريكتان": {
+    title: "موقع أمريكا الشمالية والجنوبية بالنسبة للعالم",
+    land: [
+      "M36 84 L58 58 L96 42 L150 34 L210 36 L256 46 L282 62 L272 82 L252 94 L258 110 L240 122 L222 116 L204 128 L188 142 L176 130 L168 112 L140 104 L104 100 L70 96 Z",
+      "M168 140 L204 130 L244 140 L262 162 L248 190 L220 216 L202 232 L190 204 L172 176 L158 156 Z",
+    ],
+    tints: [
+      { d: "M30 30 L290 30 L290 96 L200 100 L110 98 L40 96 Z", fill: "#f6c453" },
+      { d: "M110 96 L262 96 L262 132 L190 146 L168 112 Z", fill: "#7bc47f" },
+      { d: "M150 128 L270 136 L270 196 L214 234 L186 234 L156 170 Z", fill: "#f49ac1" },
+    ],
+    borders: ["M70 98 L150 96 L230 94", "M168 140 L204 130 L244 140"],
+    labels: [
+      { x: 128, y: 70, text: "أمريكا الشمالية", size: 12.5 },
+      { x: 212, y: 186, text: "أمريكا الجنوبية", size: 11.5 },
+      { x: 150, y: 52, text: "كندا", size: 10 },
+      { x: 216, y: 112, text: "الولايات المتحدة", size: 9.5 },
+      { x: 226, y: 158, text: "البرازيل", size: 10 },
+    ],
+    oceans: [
+      { x: 34, y: 118, text: "المحيط الهادي", size: 10, color: "#075985", rotate: -90 },
+      { x: 342, y: 140, text: "المحيط الأطلنطي", size: 10, color: "#075985", rotate: -90 },
+      { x: 180, y: 22, text: "المحيط القطبي الشمالي", size: 10, color: "#075985" },
+    ],
+    mountains: [
+      ...chain([[84, 60], [96, 82], [108, 100]], 13),
+      ...chain([[166, 146], [172, 172], [186, 202]], 13),
+    ],
+    rivers: ["M196 96 C 190 108, 192 118, 200 126", "M178 152 C 206 146, 232 148, 252 158"],
+    lakes: [{ cx: 226, cy: 82, rx: 10, ry: 5 }, { cx: 244, cy: 88, rx: 8, ry: 4.5 }],
+    tropic: { y: 150, text: "خط الاستواء" },
+    scale: "٢٠٠٠ كم",
+    world: "americas",
+  },
+  "أستراليا": {
+    title: "أستراليا — التقسيم السياسي ومظاهر السطح",
+    land: ["M58 128 L66 96 L88 72 L118 60 L148 66 L172 54 L196 62 L222 52 L240 34 L250 22 L256 44 L272 72 L286 104 L284 140 L268 168 L240 186 L198 190 L150 188 L112 180 L82 162 L62 146 Z"],
+    islands: ["M258 198 L282 196 L288 208 L272 216 L256 208 Z"],
+    tints: [
+      { d: "M52 52 L150 52 L150 196 L52 196 Z", fill: "#f6c453" },
+      { d: "M150 52 L224 52 L224 128 L150 128 Z", fill: "#f49ac1" },
+      { d: "M224 20 L296 20 L296 140 L224 140 Z", fill: "#7bc47f" },
+      { d: "M150 128 L296 128 L296 196 L150 196 Z", fill: "#93c5fd" },
+    ],
+    borders: ["M150 60 L150 188", "M224 54 L224 186", "M150 128 L282 128"],
+    labels: [
+      { x: 102, y: 122, text: "أستراليا الغربية", size: 10 },
+      { x: 186, y: 104, text: "الإقليم الشمالي", size: 9.5 },
+      { x: 252, y: 92, text: "كوينزلاند", size: 10 },
+      { x: 254, y: 150, text: "نيو ساوث ويلز", size: 9 },
+      { x: 188, y: 162, text: "جنوب أستراليا", size: 9.5 },
+      { x: 272, y: 230, text: "تاسمانيا", size: 9 },
+    ],
+    oceans: [
+      { x: 30, y: 152, text: "المحيط", size: 10.5, color: "#075985" },
+      { x: 30, y: 166, text: "الهندي", size: 10.5, color: "#075985" },
+      { x: 326, y: 118, text: "المحيط", size: 10.5, color: "#075985" },
+      { x: 326, y: 132, text: "الهادي", size: 10.5, color: "#075985" },
+      { x: 150, y: 34, text: "بحر أرافورا", size: 10, color: "#075985" },
+      { x: 150, y: 222, text: "المحيط الجنوبي", size: 10, color: "#075985" },
+    ],
+    mountains: chain([[252, 52], [268, 82], [278, 112], [272, 142], [256, 166]], 13),
+    trees: chain([[238, 128], [252, 146], [244, 164]], 15),
+    rivers: ["M246 146 C 236 156, 230 162, 218 168 C 208 173, 198 176, 188 178"],
+    lakes: [{ cx: 196, cy: 132, rx: 9, ry: 5 }],
+    desert: { x: 96, y: 96, w: 84, h: 62 },
+    tropic: { y: 112, text: "مدار الجدي" },
+    scale: "١٠٠٠ كم",
+    world: "au",
+  },
+};
+
+function ML({ l }: { l: MapLabel }) {
   return (
-    <Frame desc={spec.desc}>
+    <text x={l.x} y={l.y} fontSize={l.size ?? 11} fontWeight={800} fill={l.color ?? "#12325e"}
+      textAnchor="middle"
+      transform={l.rotate ? `rotate(${l.rotate} ${l.x} ${l.y})` : undefined}
+      style={{ fontFamily: "inherit", paintOrder: "stroke", stroke: "rgba(255,255,255,.8)", strokeWidth: 3 }}>
+      {l.text}
+    </text>
+  );
+}
+
+function WorldInset({ highlight, x, y }: { highlight: MapCfg["world"]; x: number; y: number }) {
+  const hot = "#dc2626"; const cold = "#94a3b8";
+  const na = highlight === "na" || highlight === "americas" ? hot : cold;
+  const sa = highlight === "sa" || highlight === "americas" ? hot : cold;
+  const au = highlight === "au" ? hot : cold;
+  return (
+    <g>
+      <rect x={x} y={y} width={76} height={46} rx={8} fill="#e0f2fe" stroke="#0369a1" strokeWidth={1.4} />
+      <path d={`M${x + 6} ${y + 16} L${x + 14} ${y + 8} L${x + 24} ${y + 10} L${x + 22} ${y + 18} L${x + 16} ${y + 22} L${x + 8} ${y + 20} Z`} fill={na} />
+      <path d={`M${x + 18} ${y + 24} L${x + 26} ${y + 24} L${x + 24} ${y + 36} L${x + 20} ${y + 40} L${x + 17} ${y + 30} Z`} fill={sa} />
+      <path d={`M${x + 34} ${y + 10} L${x + 44} ${y + 8} L${x + 46} ${y + 16} L${x + 38} ${y + 18} Z`} fill={cold} />
+      <path d={`M${x + 38} ${y + 20} L${x + 46} ${y + 20} L${x + 44} ${y + 34} L${x + 39} ${y + 30} Z`} fill={cold} />
+      <path d={`M${x + 48} ${y + 10} L${x + 66} ${y + 8} L${x + 68} ${y + 20} L${x + 54} ${y + 22} L${x + 48} ${y + 17} Z`} fill={cold} />
+      <path d={`M${x + 58} ${y + 28} L${x + 68} ${y + 28} L${x + 67} ${y + 36} L${x + 59} ${y + 35} Z`} fill={au} />
+      <text x={x + 38} y={y + 58} fontSize={8.5} fontWeight={800} fill="#075985" textAnchor="middle"
+        style={{ fontFamily: "inherit", paintOrder: "stroke", stroke: "rgba(255,255,255,.85)", strokeWidth: 3 }}>
+        موقعها في العالم
+      </text>
+    </g>
+  );
+}
+
+function MapFigure({ spec }: { spec: MapSpec }) {
+  const cfg = MAPS[spec.region];
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  if (!cfg) return null;
+  const dots = (b: { x: number; y: number; w: number; h: number }, color: string, gap: number) => {
+    const out: React.ReactNode[] = [];
+    for (let gx = b.x; gx < b.x + b.w; gx += gap)
+      for (let gy = b.y; gy < b.y + b.h; gy += gap) {
+        const jx = Math.sin(gx * 12.9898 + gy * 78.233) * 3;
+        const jy = Math.cos(gx * 4.7 + gy * 9.1) * 3;
+        out.push(<circle key={`${gx}-${gy}`} cx={gx + jx} cy={gy + jy} r={1.5} fill={color} opacity={0.75} />);
+      }
+    return out;
+  };
+  const insetAt: Pt = cfg.world === "au" ? [12, 36] : [14, 178];
+  return (
+    <Frame desc={spec.desc} note="خريطة مرسومة بأسلوب الأطلس المدرسي من بيانات السؤال: أسماء الدول والمحيطات مكتوبة، واسم المظهر اللي عليه الرقم عليك تفتكره.">
       <Svg label={`خريطة ${spec.region} وموقع الرقم ${spec.num} عليها`}>
-        <rect x={8} y={8} width={344} height={224} rx={16} fill={ACC2} fillOpacity={0.14} />
-        {[0.25, 0.5, 0.75].map((f) => (
-          <g key={f} stroke="var(--border)" strokeWidth={1}>
-            <line x1={8 + 344 * f} y1={8} x2={8 + 344 * f} y2={232} />
-            <line x1={8} y1={8 + 224 * f} x2={352} y2={8 + 224 * f} />
+        <defs>
+          <linearGradient id={`sea${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#bae6fd" />
+            <stop offset="100%" stopColor="#38bdf8" />
+          </linearGradient>
+          <clipPath id={`land${uid}`}>
+            {[...cfg.land, ...(cfg.islands ?? [])].map((d, i) => <path key={i} d={d} />)}
+          </clipPath>
+        </defs>
+        <rect x={4} y={4} width={352} height={232} rx={16} fill={`url(#sea${uid})`} stroke="#0369a1" strokeWidth={1.6} />
+        {[60, 120, 180, 240, 300].map((gx) => (
+          <path key={gx} d={`M${gx} 6 Q ${gx + (gx < 180 ? -14 : 14)} 120 ${gx} 234`} fill="none" stroke="#ffffff" strokeOpacity={0.45} strokeWidth={1} strokeDasharray="4 5" />
+        ))}
+        {[55, 105, 155, 205].map((gy) => (
+          <path key={gy} d={`M6 ${gy} Q 180 ${gy + 12} 354 ${gy}`} fill="none" stroke="#ffffff" strokeOpacity={0.45} strokeWidth={1} strokeDasharray="4 5" />
+        ))}
+        <g clipPath={`url(#land${uid})`}>
+          {cfg.tints.map((t, i) => <path key={i} d={t.d} fill={t.fill} fillOpacity={0.82} />)}
+          {cfg.plateau ? dots(cfg.plateau, "#92400e", 11) : null}
+          {cfg.desert ? dots(cfg.desert, "#b45309", 10) : null}
+          {cfg.borders.map((d, i) => (
+            <path key={i} d={d} fill="none" stroke="#7c2d12" strokeWidth={1.5} strokeDasharray="6 4" strokeLinecap="round" />
+          ))}
+          {(cfg.trees ?? []).map(([tx, ty], i) => (
+            <path key={i} d={`M${tx} ${ty - 7} L${tx + 5} ${ty + 4} L${tx - 5} ${ty + 4} Z`} fill="#15803d" opacity={0.85} />
+          ))}
+          {cfg.mountains.map(([mx, my], i) => (
+            <g key={i}>
+              <path d={`M${mx - 7} ${my + 6} L${mx} ${my - 8} L${mx + 7} ${my + 6} Z`} fill="#a16207" stroke="#713f12" strokeWidth={1.1} strokeLinejoin="round" />
+              <path d={`M${mx - 2.6} ${my - 2.8} L${mx} ${my - 8} L${mx + 2.6} ${my - 2.8} L${mx} ${my - 0.6} Z`} fill="#ffffff" />
+            </g>
+          ))}
+          {cfg.rivers.map((d, i) => (
+            <path key={i} d={d} fill="none" stroke="#0369a1" strokeWidth={2.6} strokeLinecap="round" />
+          ))}
+          {(cfg.lakes ?? []).map((l, i) => (
+            <ellipse key={i} cx={l.cx} cy={l.cy} rx={l.rx} ry={l.ry} fill="#38bdf8" stroke="#0369a1" strokeWidth={1.2} />
+          ))}
+        </g>
+        {[...cfg.land, ...(cfg.islands ?? [])].map((d, i) => (
+          <path key={i} d={d} fill="none" stroke="#854d0e" strokeWidth={2.2} strokeLinejoin="round" />
+        ))}
+        {cfg.tropic ? (
+          <g>
+            <line x1={8} y1={cfg.tropic.y} x2={352} y2={cfg.tropic.y} stroke="#dc2626" strokeWidth={1.4} strokeDasharray="9 6" opacity={0.75} />
+            <ML l={{ x: 304, y: cfg.tropic.y - 5, text: cfg.tropic.text, size: 9, color: "#b91c1c" }} />
           </g>
-        ))}
-        {paths.map((d, i) => (
-          <path key={i} d={d} fill="#f2c879" fillOpacity={0.85} stroke={ACC} strokeWidth={2.2}
-            strokeLinejoin="round" />
-        ))}
-        <T x={180} y={226} size={15} color={ACC}>{spec.region}</T>
-        <circle cx={spec.x} cy={spec.y} r={16} fill={ACC} stroke="#fff" strokeWidth={2.5} />
-        <T x={spec.x} y={spec.y + 6} size={16} color="#fff">{spec.num}</T>
-        <path d="M 338 58 L 338 32 M 331 42 L 338 30 L 345 42" stroke={INK} strokeWidth={2.2} fill="none" />
-        <T x={338} y={76} size={13}>شمال</T>
+        ) : null}
+        {cfg.oceans.map((l, i) => <ML key={i} l={l} />)}
+        {cfg.labels.map((l, i) => <ML key={i} l={l} />)}
+        {/* العنوان */}
+        <rect x={26} y={8} width={278} height={22} rx={11} fill="#0c4a6e" opacity={0.92} />
+        <text x={165} y={23.5} fontSize={11.5} fontWeight={900} fill="#ffffff" textAnchor="middle" style={{ fontFamily: "inherit" }}>
+          {cfg.title}
+        </text>
+        {/* البوصلة */}
+        <g transform="translate(330 56)">
+          <circle r={13} fill="#ffffff" fillOpacity={0.9} stroke="#0369a1" strokeWidth={1.4} />
+          <path d="M0 -11 L3.5 0 L0 11 L-3.5 0 Z" fill="#dc2626" />
+          <path d="M-11 0 L0 -3.5 L11 0 L0 3.5 Z" fill="#0369a1" opacity={0.75} />
+          <text x={0} y={-16} fontSize={9.5} fontWeight={900} fill="#b91c1c" textAnchor="middle" style={{ fontFamily: "inherit" }}>شمال</text>
+        </g>
+        {/* مقياس الرسم */}
+        <g transform={`translate(${cfg.world === "americas" ? 252 : 268} 208)`}>
+          <rect x={0} y={0} width={34} height={6} fill="#12325e" />
+          <rect x={34} y={0} width={34} height={6} fill="#ffffff" stroke="#12325e" strokeWidth={1} />
+          <text x={0} y={-4} fontSize={8.5} fontWeight={800} fill="#12325e" textAnchor="middle" style={{ fontFamily: "inherit" }}>٠</text>
+          <text x={68} y={-4} fontSize={8.5} fontWeight={800} fill="#12325e" textAnchor="middle" style={{ fontFamily: "inherit" }}>{cfg.scale}</text>
+          <text x={34} y={17} fontSize={8.5} fontWeight={800} fill="#075985" textAnchor="middle" style={{ fontFamily: "inherit" }}>مقياس الرسم</text>
+        </g>
+        <WorldInset highlight={cfg.world} x={insetAt[0]} y={insetAt[1]} />
+        {/* الرقم المطلوب */}
+        <circle cx={spec.x} cy={spec.y} r={21} fill="#dc2626" opacity={0.22} />
+        <circle cx={spec.x} cy={spec.y} r={15} fill="#dc2626" stroke="#ffffff" strokeWidth={3} />
+        <text x={spec.x} y={spec.y + 6} fontSize={17} fontWeight={900} fill="#ffffff" textAnchor="middle" style={{ fontFamily: "inherit" }}>
+          {spec.num}
+        </text>
       </Svg>
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] font-bold text-[var(--dim)]">
+        <span><span className="text-[#a16207]">▲</span> جبال</span>
+        <span><span className="text-[#0369a1]">〜</span> أنهار وبحيرات</span>
+        <span><span className="text-[#15803d]">▲</span> غابات</span>
+        <span><span className="text-[#b45309]">•••</span> صحارى وهضاب</span>
+        <span><span className="text-[#7c2d12]">- -</span> حدود سياسية</span>
+        <span><span className="text-[#dc2626]">- -</span> مدار / خط استواء</span>
+      </div>
     </Frame>
   );
 }
@@ -1301,7 +1593,7 @@ const SOCIAL: Record<string, MapSpec> = {
   "social:7:1": { region: "أمريكا الشمالية", x: 282, y: 112, num: "1", desc: "الرقم (1) على جبال شرق أمريكا الشمالية الموازية لساحل المحيط الأطلنطي." },
   "social:7:2": { region: "أمريكا الشمالية", x: 118, y: 152, num: "2", desc: "الرقم (2) في جنوب غرب أمريكا الشمالية الجاف قليل المطر." },
   "social:7:3": { region: "أمريكا الشمالية", x: 182, y: 66, num: "3", desc: "الرقم (3) في أقصى شمال أمريكا الشمالية حول القطب، حيث حشائش قصيرة في مناخ شديد البرودة." },
-  "social:8:1": { region: "أستراليا", x: 62, y: 128, num: "1", desc: "الرقم (1) في المسطح المائي الواقع غرب قارة أستراليا." },
+  "social:8:1": { region: "أستراليا", x: 40, y: 128, num: "1", desc: "الرقم (1) في المسطح المائي الواقع غرب قارة أستراليا." },
   "social:8:2": { region: "أستراليا", x: 272, y: 158, num: "2", desc: "الرقم (2) في شرق وجنوب شرق أستراليا المعتدل، حيث غابات تسقط أوراقها شتاءً." },
   "social:8:3": { region: "أستراليا", x: 238, y: 162, num: "3", desc: "الرقم (3) على نهر في جنوب شرق أستراليا الداخلي يعاني تذبذب منسوب المياه، وهو أطول أنهار القارة مع رافده." },
   "social:9:1": { region: "أمريكا الشمالية", x: 105, y: 108, num: "1", desc: "الرقم (1) على سلسلة الجبال المرتفعة في غرب أمريكا الشمالية." },
@@ -1312,7 +1604,7 @@ const SOCIAL: Record<string, MapSpec> = {
   "social:10:3": { region: "أمريكا الجنوبية", x: 218, y: 182, num: "3", desc: "الرقم (3) في جنوب البرازيل وشمال الأرجنتين، حيث غابات أشجار إبرية الأوراق (الأراوكاريا)." },
   "social:11:1": { region: "أمريكا الجنوبية", x: 300, y: 105, num: "3", desc: "الرقم (3) في المحيط الواقع شرق أمريكا الجنوبية بينها وبين أفريقيا." },
   "social:11:2": { region: "أمريكا الجنوبية", x: 232, y: 132, num: "6", desc: "هضبة البرازيل الواسعة في شرق ووسط أمريكا الجنوبية يمثلها الرقم (6) على الخريطة." },
-  "social:11:3": { region: "أمريكا الجنوبية", x: 88, y: 162, num: "4", desc: "غابات البحر المتوسط في وسط تشيلي على الساحل الغربي لأمريكا الجنوبية يمثلها الرقم (4) على الخريطة." },
+  "social:11:3": { region: "أمريكا الجنوبية", x: 140, y: 162, num: "4", desc: "غابات البحر المتوسط في وسط تشيلي على الساحل الغربي لأمريكا الجنوبية يمثلها الرقم (4) على الخريطة." },
   "social:12:1": { region: "الأمريكتان", x: 262, y: 72, num: "1", desc: "الرقم (1) على هضبة في شمال شرق كندا حول خليج هدسن." },
   "social:12:2": { region: "الأمريكتان", x: 185, y: 78, num: "2", desc: "الرقم (2) في شمال أمريكا الشمالية البارد، حيث غابات إبرية الأوراق دائمة الخضرة." },
   "social:12:3": { region: "الأمريكتان", x: 165, y: 168, num: "3", desc: "الرقم (3) على سلسلة الجبال الطويلة على الساحل الغربي لأمريكا الجنوبية." },
@@ -1320,8 +1612,8 @@ const SOCIAL: Record<string, MapSpec> = {
   "social:13:2": { region: "الأمريكتان", x: 232, y: 152, num: "2", desc: "الرقم (2) على أكبر هضاب أمريكا الجنوبية في شرق ووسط القارة." },
   "social:13:3": { region: "الأمريكتان", x: 222, y: 72, num: "3", desc: "الرقم (3) على أكبر البحيرات العذبة في العالم من حيث المساحة، ضمن البحيرات العظمى شمال أمريكا الشمالية على حدود كندا." },
   "social:14:1": { region: "أمريكا الشمالية", x: 292, y: 62, num: "3", desc: "الرقم (3) على جزيرة ضخمة مغطاة بالجليد شمال شرق أمريكا الشمالية، بها نظام الصحاري الباردة." },
-  "social:14:2": { region: "أمريكا الجنوبية", x: 172, y: 200, num: "2", desc: "الرقم (2) على مضيق بحري في أقصى جنوب أمريكا الجنوبية يصل المحيطين الأطلنطي والهادي." },
-  "social:14:3": { region: "أستراليا", x: 272, y: 192, num: "3", desc: "الرقم (3) على جزيرة جنوب شرق أستراليا منفصلة عنها بمضيق باس." },
+  "social:14:2": { region: "أمريكا الجنوبية", x: 178, y: 224, num: "2", desc: "الرقم (2) على مضيق بحري في أقصى جنوب أمريكا الجنوبية يصل المحيطين الأطلنطي والهادي." },
+  "social:14:3": { region: "أستراليا", x: 272, y: 206, num: "3", desc: "الرقم (3) على جزيرة جنوب شرق أستراليا منفصلة عنها بمضيق باس." },
   "social:15:1": { region: "أمريكا الشمالية", x: 66, y: 122, num: "2", desc: "الرقم (2) في المحيط الواقع غرب أمريكا الشمالية، وهو أكبر محيطات العالم." },
   "social:15:2": { region: "أمريكا الشمالية", x: 112, y: 108, num: "1", desc: "الرقم (1) على سلسلة الجبال المرتفعة في غرب أمريكا الشمالية." },
   "social:15:3": { region: "أمريكا الشمالية", x: 205, y: 178, num: "3", desc: "الرقم (3) على خليج واسع جنوب الولايات المتحدة وشمال المكسيك يصب فيه نهر المسيسيبي." },
