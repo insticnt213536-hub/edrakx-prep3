@@ -1,4 +1,4 @@
-# بناء EdrakX Prep3 على Railway: الواجهة بتتبني وقت بناء الصورة،
+# بناء مَعْرِفَة | MA3REFA على Railway: الواجهة بتتبني وقت بناء الصورة،
 # وسيرفر Bun بيقدّم الواجهة وأكشنات JSON وملفات الطلاب وقاعدة SQLite.
 FROM oven/bun:1 AS build
 WORKDIR /app

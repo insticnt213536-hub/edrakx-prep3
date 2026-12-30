@@ -31,7 +31,10 @@ async function callAction(action: string, args: unknown): Promise<unknown> {
   const payload = (await response.json().catch(() => null)) as
     | { result?: unknown; error?: string }
     | null;
-  if (!response.ok) throw new Error(payload?.error || "حصلت مشكلة في السيرفر، جرّب تاني.");
+  if (!response.ok) {
+    const msg = payload?.error || "حصلت مشكلة في السيرفر، جرّب تاني.";
+    throw new Error(msg);
+  }
   return payload?.result;
 }
 
@@ -60,4 +63,26 @@ export function fileToBase64(file: File): Promise<{ dataBase64: string; mimeType
     };
     reader.readAsDataURL(file);
   });
+}
+
+/* تنبيه فشل عام أسفل الشاشة لأي أكشن يفشل من غير معالج خطأ خاص. */
+let failureText: ((error: unknown, message: string) => string) | null = null;
+export function setFailureNoticeText(
+  fn: (error: unknown, message: string) => string,
+) {
+  failureText = fn;
+}
+export function showFailureNotice(message: string) {
+  try {
+    const el = document.createElement("div");
+    el.setAttribute("role", "alert");
+    el.textContent = failureText ? failureText(new Error(message), message) : message;
+    el.style.cssText =
+      "position:fixed;inset-inline:16px;bottom:calc(84px + env(safe-area-inset-bottom));" +
+      "z-index:60;background:#991b1b;color:#fff;font-weight:800;text-align:center;" +
+      "padding:12px 16px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35);" +
+      "font-family:inherit;max-width:560px;margin-inline:auto";
+    document.body.appendChild(el);
+    window.setTimeout(() => el.remove(), 4500);
+  } catch { /* تجاهل */ }
 }

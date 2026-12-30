@@ -15,7 +15,7 @@ const L = (subject: string, unit: number, lessons: [string, string?][]): LessonD
 
 export const CURRICULUM: SubjectDef[] = [
   {
-    id: "arabic", name: "اللغة العربية", icon: "📖", color: "#2563eb", added: true,
+    id: "arabic", name: "اللغة العربية", icon: "arabic", color: "#2563eb", added: true,
     source: "فهرس كتاب اللغة العربية — الترم الأول 2026/2027",
     term1: [
       { title: "الوحدة الأولى: قيم تحمي شبابنا", lessons: L("arabic", 1, [
@@ -39,7 +39,7 @@ export const CURRICULUM: SubjectDef[] = [
     ],
   },
   {
-    id: "english", name: "اللغة الإنجليزية", icon: "🔤", color: "#0891b2", added: true,
+    id: "english", name: "اللغة الإنجليزية", icon: "english", color: "#0891b2", added: true,
     source: "فهرس كتاب اللغة الإنجليزية — الترم الأول 2026/2027 (6 وحدات)",
     term1: [
       { title: "Unit 1: Personal Identity", lessons: L("english", 1, [
@@ -69,7 +69,7 @@ export const CURRICULUM: SubjectDef[] = [
     ],
   },
   {
-    id: "math", name: "الرياضيات", icon: "📐", color: "#7c3aed", added: true,
+    id: "math", name: "الرياضيات", icon: "math", color: "#7c3aed", added: true,
     source: "فهرس كتاب الرياضيات — الترم الأول 2026/2027 (4 وحدات، 15 درسًا)",
     term1: [
       { title: "الوحدة الأولى: الأعداد والعمليات عليها", lessons: L("math", 1, [
@@ -95,7 +95,7 @@ export const CURRICULUM: SubjectDef[] = [
     ],
   },
   {
-    id: "science", name: "العلوم", icon: "🔬", color: "#059669", added: true,
+    id: "science", name: "العلوم", icon: "science", color: "#059669", added: true,
     source: "فهرس كتاب العلوم — الترم الأول 2026/2027 (4 وحدات، 10 دروس)",
     term1: [
       { title: "الوحدة الأولى: التفاعلات الكيميائية وآثارها البيئية", lessons: L("science", 1, [
@@ -119,7 +119,7 @@ export const CURRICULUM: SubjectDef[] = [
     ],
   },
   {
-    id: "social", name: "الدراسات الاجتماعية", icon: "🌍", color: "#d97706", added: true,
+    id: "social", name: "الدراسات الاجتماعية", icon: "social", color: "#d97706", added: true,
     source: "فهرس كتاب الدراسات الاجتماعية — الترم الأول 2026/2027 (4 وحدات، 11 درسًا)",
     term1: [
       { title: "الوحدة الأولى: الملامح الطبيعية والحضارية لقارات العالم الجديد", lessons: L("social", 1, [
@@ -144,7 +144,7 @@ export const CURRICULUM: SubjectDef[] = [
     ],
   },
   {
-    id: "tech", name: "الكمبيوتر وتكنولوجيا المعلومات", icon: "💻", color: "#0ea5e9", added: false,
+    id: "tech", name: "الكمبيوتر وتكنولوجيا المعلومات", icon: "tech", color: "#0ea5e9", added: false,
     source: "فهرس كتاب الكمبيوتر وتكنولوجيا المعلومات والاتصالات — الترم الأول 2026/2027 (وحدتان، 9 دروس)",
     term1: [
       { title: "الوحدة الأولى: الذكاء الاصطناعي ولغات البرمجة", lessons: L("tech", 1, [
@@ -163,7 +163,7 @@ export const CURRICULUM: SubjectDef[] = [
     ],
   },
   {
-    id: "religion", name: "التربية الدينية الإسلامية", icon: "🕌", color: "#16a34a", added: false,
+    id: "religion", name: "التربية الدينية الإسلامية", icon: "religion", color: "#16a34a", added: false,
     source: "أقسام النماذج الاسترشادية الرسمية للمادة 2026/2027",
     term1: [
       { title: "أقسام المادة في النماذج الاسترشادية", lessons: L("religion", 1, [
@@ -173,7 +173,7 @@ export const CURRICULUM: SubjectDef[] = [
     ],
   },
   {
-    id: "art", name: "التربية الفنية", icon: "🎨", color: "#db2777", added: false,
+    id: "art", name: "التربية الفنية", icon: "art", color: "#db2777", added: false,
     source: "أقسام النماذج الاسترشادية الرسمية للمادة 2026/2027",
     term1: [
       { title: "أقسام المادة في النماذج الاسترشادية", lessons: L("art", 1, [

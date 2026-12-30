@@ -1,4 +1,4 @@
-// سيرفر EdrakX Prep3 المستقل: بيقدّم الواجهة المبنية، وأكشنات JSON،
+// سيرفر مَعْرِفَة | MA3REFA المستقل: بيقدّم الواجهة المبنية، وأكشنات JSON،
 // وملفات الطلاب بروابط موقّعة، ودخول الإدارة. Railway بيحقن PORT،
 // وDATA_DIR لازم يكون مسار الـ Volume (/data) عشان البيانات تعيش.
 import { existsSync } from "node:fs";
@@ -46,12 +46,12 @@ const securityHeaders: Record<string, string> = {
     "base-uri 'self'",
     "object-src 'none'",
     "frame-ancestors 'self'",
-    "script-src 'self'",
+    "script-src 'self' https://accounts.google.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https:",
-    "connect-src 'self'",
-    "frame-src 'self'",
+    "connect-src 'self' https://accounts.google.com",
+    "frame-src 'self' https://accounts.google.com https://www.youtube-nocookie.com https://www.youtube.com",
     "form-action 'self'",
   ].join("; "),
 };
@@ -243,7 +243,7 @@ const server = Bun.serve({
 
     if (url.pathname === "/healthz") {
       const ok = databaseHealth();
-      return jsonResponse({ ok, service: "edrakx-prep3" }, ok ? 200 : 503);
+      return jsonResponse({ ok, service: "ma3refa" }, ok ? 200 : 503);
     }
 
     if (url.pathname === "/api/actions") {
@@ -267,6 +267,23 @@ const server = Bun.serve({
       return handleFile(request, url);
     }
 
+    if (url.pathname === "/runner.html") {
+      // صفحة تشغيل أكواد الطلاب المعزولة: سكربتاتها الداخلية مسموحة هنا بس،
+      // وبتشتغل داخل iframe بـ sandbox من غير صلاحيات على المنصة.
+      const runner = await readFile(join(distDir, "runner.html")).catch(() => null);
+      if (!runner) return jsonResponse({ error: "الخدمة دي مش موجودة." }, 404);
+      return withHeaders(runner, {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-cache",
+          "Content-Security-Policy":
+            "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; " +
+            "style-src 'unsafe-inline'; img-src data: https:; font-src data: https:; " +
+            "media-src data: https:; sandbox allow-scripts",
+        },
+      });
+    }
+
     if (url.pathname.startsWith("/api/")) {
       return jsonResponse({ error: "الخدمة دي مش موجودة." }, 404);
     }
@@ -278,7 +295,7 @@ const server = Bun.serve({
   },
 });
 
-console.log(`EdrakX Prep3 شغال على http://0.0.0.0:${server.port}`);
+console.log(`مَعْرِفَة | MA3REFA شغال على http://0.0.0.0:${server.port}`);
 console.log(`Data directory: ${dataDir}`);
 if (!adminConfigured()) {
   console.log("تنبيه: ADMIN_USERNAME/ADMIN_PASSWORD مش متظبطين، لوحة الإدارة مقفولة.");

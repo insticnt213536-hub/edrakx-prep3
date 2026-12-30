@@ -6,8 +6,12 @@ import type * as schema from "./schema";
 
 export { z };
 
+export type Db = BunSQLiteDatabase<typeof schema> & {
+  batch(statements: readonly PromiseLike<unknown>[]): Promise<unknown[]>;
+};
+
 export interface Ctx {
-  db<TSchema = typeof schema>(): BunSQLiteDatabase<TSchema extends typeof schema ? TSchema : typeof schema>;
+  db<TSchema = typeof schema>(..._phantom: TSchema[]): Db;
   blobs: {
     put(key: string, bytes: Uint8Array, options?: { contentType?: string }): Promise<void>;
     getUrl(key: string): Promise<string>;

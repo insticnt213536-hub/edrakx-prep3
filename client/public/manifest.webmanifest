@@ -1,1 +1,11 @@
-{"background_color":"#071633","description":"منصة مجانية لطلاب الصف الثالث الإعدادي في مصر: نماذج استرشادية رسمية بالحلول، منهج، امتحانات، ومخطط مذاكرة.","dir":"rtl","display":"standalone","lang":"ar","name":"EdrakX Prep3","short_name":"Prep3","start_url":"/","theme_color":"#071633"}
+{
+  "name": "مَعْرِفَة | MA3REFA",
+  "short_name": "مَعْرِفَة",
+  "description": "منصة مجانية لطلاب الصف الثالث الإعدادي في مصر: نماذج استرشادية رسمية بالحلول، منهج، امتحانات، أكاديمية برمجة، ومخطط مذاكرة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "display": "standalone",
+  "start_url": "/",
+  "background_color": "#071633",
+  "theme_color": "#071633"
+}

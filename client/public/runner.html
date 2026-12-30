@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>بيئة تشغيل الأكواد المعزولة — مَعْرِفَة</title>
+</head>
+<body>
+<script>
+/* بيئة تشغيل أكواد الطلاب المعزولة على Railway:
+   الصفحة دي بتشتغل داخل iframe بـ sandbox="allow-scripts" ومن غير
+   صلاحيات على المنصة، وبتستقبل الكود من المنصة بـ postMessage. */
+window.addEventListener("message", function (e) {
+  var d = e.data || {};
+  if (d.type === "ma3refa-preview" && typeof d.html === "string") {
+    document.open();
+    document.write(d.html);
+    document.close();
+    return;
+  }
+  if (d.type !== "ma3refa-run" || typeof d.code !== "string") return;
+  var runId = d.runId;
+  var lines = [];
+  function fmt(v) {
+    if (typeof v === "string") return v;
+    try { var s = JSON.stringify(v); return s === undefined ? String(v) : s; }
+    catch (err) { return String(v); }
+  }
+  ["log", "info", "warn", "error", "debug"].forEach(function (m) {
+    console[m] = function () {
+      lines.push(Array.prototype.map.call(arguments, fmt).join(" "));
+    };
+  });
+  var inputs = String(d.stdin || "").split("\n");
+  var inputIndex = 0;
+  var input = function () { return inputs[inputIndex++] || ""; };
+  var prompt = input;
+  (async function () {
+    var error = "";
+    try {
+      var fn = new Function("input", "prompt", "console",
+        "return (async () => { " + d.code + " })();");
+      await fn(input, prompt, console);
+    } catch (err) {
+      error = String(err && err.message ? err.message : err);
+    }
+    parent.postMessage({
+      edrakxRunId: runId,
+      stdout: lines.join("\n"),
+      stderr: error
+    }, "*");
+  })();
+});
+parent.postMessage({ type: "ma3refa-runner-ready" }, "*");
+</script>
+</body>
+</html>

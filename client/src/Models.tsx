@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
-import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, useApp } from "./lib";
+import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, useApp, MathText, StepExplain, WrittenGrade } from "./lib";
+import { Icon } from "./icons";
+import { FIGURE_COUNT, SCIENCE_FIGURE_COUNT, QuestionFigure, hasFigure } from "./Figures";
 
 type Boot = ApiResponse<typeof api, "getBootstrap">;
 type Subject = Boot["subjects"][number];
@@ -27,6 +29,12 @@ export function ModelsHome({ boot }: { boot: Boot }) {
           <span className="rounded-full bg-white/15 px-3 py-1.5">{arNum(boot.totals.questions)} سؤال</span>
           <span className="rounded-full bg-white/15 px-3 py-1.5">١٥ لكل مادة أساسية</span>
           <span className="rounded-full bg-white/15 px-3 py-1.5">١٠ لغير المضافة للمجموع</span>
+          <span className="flex items-center gap-1.5 rounded-full bg-cyan-300 px-3 py-1.5 font-black text-[#06324a]">
+            <Icon name="image" size={16} /> {arNum(FIGURE_COUNT)} سؤال كان معتمد على رسم وبقى رسمه موجود معاه
+          </span>
+          <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 font-black">
+            <Icon name="science" size={16} /> خرائط ورسوم العلوم: {arNum(SCIENCE_FIGURE_COUNT)} سؤال علوم معاه خريطة أو رسم توضيحي
+          </span>
         </div>
       </div>
 
@@ -47,8 +55,8 @@ export function ModelsHome({ boot }: { boot: Boot }) {
             className="card p-4 text-start transition hover:-translate-y-0.5"
             aria-label={`نماذج ${s.name}`}>
             <div className="flex items-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl text-2xl"
-                style={{ background: `${s.color}22` }} aria-hidden>{s.icon}</span>
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl"
+                style={{ background: `${s.color}22`, color: s.color }} aria-hidden><Icon name={s.icon} size={26} /></span>
               <div>
                 <p className="font-black leading-tight">{s.name}</p>
                 <p className="text-xs text-[var(--dim)]">{s.added ? "مادة أساسية مضافة للمجموع" : "غير مضافة للمجموع"}</p>
@@ -72,6 +80,12 @@ export function ModelsHome({ boot }: { boot: Boot }) {
           target="_blank" rel="noreferrer">moe.gov.eg/ar/prep3</a>
         {" "}— وأي نموذج جديد هيتضاف هنا نصيًا بنفس الطريقة.
       </p>
+      <p className="mt-2 text-xs leading-6 text-[var(--dim)]">
+        ملحوظة مراجعة: راجعنا الأسئلة والاختيارات والإجابات، وصلّحنا أخطاء النقل
+        الواضحة من البيانات نفسها. في أسئلة قليلة الاختيارات المنشورة فيها أقل من
+        أربعة (دين نموذج ٩ سؤال ١٣، وسبعة أسئلة تربية فنية) — سبناها كما هي في
+        المصدر من غير اختراع اختيارات، وإجابتها الصحيحة موجودة بين المعروض.
+      </p>
     </div>
   );
 }
@@ -84,7 +98,7 @@ export function ModelList({ boot, subjectId }: { boot: Boot; subjectId: string }
     queryFn: () => api.getAttempts({ token: token ?? undefined }),
     enabled: !!token,
   });
-  if (!subject) return <Empty icon="🔍" title="المادة مش موجودة" />;
+  if (!subject) return <Empty icon="search" title="المادة مش موجودة" />;
   const best = new Map<number, number>();
   for (const a of attempts.data?.attempts ?? [])
     if (a.kind === "model" && a.subject === subjectId)
@@ -92,10 +106,10 @@ export function ModelList({ boot, subjectId }: { boot: Boot; subjectId: string }
   return (
     <div>
       <button type="button" className="chip px-4 py-2 text-sm font-bold"
-        onClick={() => nav({ tab: "models" })}>→ كل المواد</button>
+        onClick={() => nav({ tab: "models" })}><Icon name="back" size={16} /> كل المواد</button>
       <div className="mt-4 flex items-center gap-3">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl text-3xl"
-          style={{ background: `${subject.color}22` }} aria-hidden>{subject.icon}</span>
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl"
+          style={{ background: `${subject.color}22`, color: subject.color }} aria-hidden><Icon name={subject.icon} size={30} /></span>
         <div>
           <h1 className="text-2xl font-black">{subject.name}</h1>
           <p className="text-sm text-[var(--dim)]">
@@ -108,7 +122,7 @@ export function ModelList({ boot, subjectId }: { boot: Boot; subjectId: string }
           <div key={i} className="card p-4">
             <p className="text-lg font-black">النموذج {arNum(i + 1)}</p>
             {best.has(i)
-              ? <p className="mt-1 text-xs font-bold text-[var(--good)]">أفضل نتيجة: {arNum(best.get(i) ?? 0)}٪ ✓</p>
+              ? <p className="mt-1 flex items-center gap-1 text-xs font-bold text-[var(--good)]"><Icon name="check" size={14} /> أفضل نتيجة: {arNum(best.get(i) ?? 0)}٪</p>
               : <p className="mt-1 text-xs text-[var(--dim)]">لسه ما اتحلش</p>}
             <div className="mt-3 flex flex-col gap-2">
               <button type="button" className="btn-grad rounded-xl px-3 py-2 text-sm font-bold"
@@ -119,7 +133,7 @@ export function ModelList({ boot, subjectId }: { boot: Boot; subjectId: string }
               <button type="button" className="chip rounded-xl px-3 py-2 text-sm font-bold"
                 aria-label={`امتحان بمؤقت على النموذج ${i + 1} في ${subject.name}`}
                 onClick={() => nav({ tab: "models", subject: subjectId, index: i, mode: "exam" })}>
-                امتحان بمؤقّت ⏱
+                <span className="flex items-center justify-center gap-1.5"><Icon name="timer" size={16} /> امتحان بمؤقّت</span>
               </button>
             </div>
           </div>
@@ -129,7 +143,7 @@ export function ModelList({ boot, subjectId }: { boot: Boot; subjectId: string }
   );
 }
 
-interface Ans { chosen: number; selfGrade: "" | "correct" | "partial" | "wrong"; revealed: boolean; written: string }
+interface Ans { chosen: number; selfGrade: "" | "correct" | "partial" | "wrong"; revealed: boolean; written: string; confirmed: boolean }
 
 export function ModelSolver({ subjectId, index, mode }: {
   subjectId: string; index: number; mode: "practice" | "exam";
@@ -146,6 +160,29 @@ export function ModelSolver({ subjectId, index, mode }: {
   const [error, setError] = useState("");
   const [seconds, setSeconds] = useState(0);
   const startedRef = useRef(Date.now());
+  const [cheatWarning, setCheatWarning] = useState("");
+  const flaggedRef = useRef<Set<string>>(new Set());
+  const reportCheat = useMutation({
+    mutationFn: (v: { kind: "open_solution" | "paste_answer"; detail: string }) =>
+      api.reportCheatSign({
+        token: token ?? undefined, kind: v.kind, detail: v.detail,
+        context: `${model.data?.subjectName ?? subjectId} — النموذج ${index + 1}`,
+      }),
+    onSuccess: (r) => {
+      setCheatWarning(r.warning);
+      queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+      queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+    },
+    onError: () => {},
+  });
+  const flagCheat = (kind: "open_solution" | "paste_answer", num: string, detail: string) => {
+    const key = `${kind}:${num}`;
+    if (flaggedRef.current.has(key)) return;
+    flaggedRef.current.add(key);
+    if (token) reportCheat.mutate({ kind, detail });
+    else setCheatWarning(
+      "تحذير غش: دي علامة غش، ولو كنت مسجل دخولك كانت النقاط اتخصمت منك واتسجلت في سجل الخصم. حل بنفسك الأول.");
+  };
 
   const questions = useMemo(
     () => (model.data?.items.filter((i) => i.type === "question") ?? []) as Q[],
@@ -181,10 +218,12 @@ export function ModelSolver({ subjectId, index, mode }: {
           selfGrade: answers[q.num]?.selfGrade ?? "",
         })),
         mistakes,
+        elapsedSeconds: Math.floor((Date.now() - startedRef.current) / 1000),
       });
     },
     onSuccess: (r) => {
       setSubmitted(r); setConfirming(false);
+      if (r.cheatWarning) setCheatWarning(r.cheatWarning);
       queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       queryClient.invalidateQueries({ queryKey: ["attempts"] });
       window.scrollTo({ top: 0 });
@@ -194,7 +233,7 @@ export function ModelSolver({ subjectId, index, mode }: {
 
   if (model.isPending) return <Spinner label="بنجهّز النموذج…" />;
   if (model.error || !model.data)
-    return <Empty icon="⚠️" title="النموذج مش متاح دلوقتي" hint={errMsg(model.error)} />;
+    return <Empty icon="alert" title="النموذج مش متاح دلوقتي" hint={errMsg(model.error)} />;
   const data = model.data;
   const isRtl = data.dir !== "ltr";
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
@@ -203,16 +242,16 @@ export function ModelSolver({ subjectId, index, mode }: {
   const setAns = (num: string, patch: Partial<Ans>) =>
     setAnswers((prev) => ({
       ...prev,
-      [num]: { chosen: -1, selfGrade: "", revealed: false, written: "", ...prev[num], ...patch },
+      [num]: { chosen: -1, selfGrade: "", revealed: false, written: "", confirmed: false, ...prev[num], ...patch },
     }));
 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="chip px-4 py-2 text-sm font-bold"
-          onClick={() => nav({ tab: "models", subject: subjectId })}>→ نماذج {data.subjectName}</button>
-        <span className="chip px-3 py-2 text-sm font-bold">
-          {mode === "exam" ? "⏱ امتحان بمؤقّت" : "✍️ حل بتصحيح فوري"}
+          onClick={() => nav({ tab: "models", subject: subjectId })}><Icon name="back" size={16} /> نماذج {data.subjectName}</button>
+        <span className="chip flex items-center gap-1.5 px-3 py-2 text-sm font-bold">
+          <Icon name={mode === "exam" ? "timer" : "revision"} size={16} /> {mode === "exam" ? "امتحان بمؤقّت" : "حل بتصحيح فوري"}
         </span>
         {mode === "exam" && !submitted && (
           <span className="chip px-3 py-2 text-sm font-black" aria-label="الوقت المنقضي">{mm}:{ss}</span>
@@ -220,9 +259,11 @@ export function ModelSolver({ subjectId, index, mode }: {
       </div>
       <h1 className="mt-4 text-2xl font-black">{data.subjectName} — النموذج {arNum(index + 1)}</h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        نموذج استرشادي رسمي ٢٠٢٦/٢٠٢٧ — {arNum(questions.length)} سؤال.
+        نموذج استرشادي رسمي ٢٠٢٦/٢٠٢٧ — {arNum(questions.length)} سؤال
+        {questions.some((q) => hasFigure(subjectId, index, q.num)) &&
+          <>، منهم {arNum(questions.filter((q) => hasFigure(subjectId, index, q.num)).length)} برسوم مرسومة مع السؤال</>}.
         {mode === "practice"
-          ? " اختر الإجابة وهيتصحح لك فورًا، والمقالي اكتب إجابتك وقارنها بالحل النموذجي."
+          ? " اختر الإجابة وأكّدها، وبعد التأكيد بس هيظهر الصح والغلط وشرح الحل خطوة بخطوة. والمقالي اكتب إجابتك وقارنها بالحل النموذجي."
           : " جاوب على الكل وبعدين سلّم، والتصحيح والحلول هيظهروا بعد التسليم."}
       </p>
 
@@ -235,18 +276,34 @@ export function ModelSolver({ subjectId, index, mode }: {
         </div>
       </div>
 
+      {cheatWarning && (
+        <div className="mt-4 rounded-2xl border-2 border-[var(--bad)] bg-[var(--surface)] px-4 py-3 font-bold leading-7 text-[var(--bad)]" role="alert">
+          <span className="flex items-start gap-2">
+            <Icon name="alert" size={20} className="mt-1 shrink-0" /> {cheatWarning}
+          </span>
+          <button type="button" className="chip mt-2 px-3 py-1.5 text-sm font-black text-[var(--text)]"
+            onClick={() => nav({ tab: "more", section: "achievements" })}>
+            شوف سجل خصم النقاط
+          </button>
+        </div>
+      )}
+      <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-[var(--dim)]">
+        <Icon name="shield" size={15} className="text-[var(--accent)]" />
+        حل بنفسك: فتح الحل قبل الإجابة أو لصق إجابة أو الحل بسرعة مستحيلة بيخصم نقاط XP حتى لو علامة واحدة، وبيتسجل في سجل الخصم.
+      </p>
+
       {submitted && (
         <div className="hero-grad mt-5 rounded-3xl px-5 py-6 text-center" role="status">
           <p className="text-sm opacity-90">نتيجتك في النموذج {arNum(index + 1)} — {data.subjectName}</p>
           <p className="mt-1 text-5xl font-black">{arNum(submitted.scorePct)}٪</p>
           <p className="mt-2 font-bold">
             {arNum(submitted.correct)} صح من {arNum(submitted.total)} سؤال اتجاوب عليه
-            {submitted.xpEarned > 0 && <> — وكسبت {arNum(submitted.xpEarned)} نقطة XP ⭐</>}
+            {submitted.xpEarned > 0 && <> — وكسبت {arNum(submitted.xpEarned)} نقطة XP</>}
           </p>
           <p className="mt-1 text-sm opacity-90">
-            {submitted.scorePct >= 85 ? "ممتاز! كمل على نفس المستوى 🏆"
-              : submitted.scorePct >= 65 ? "كويس جدًا، راجع الغلطات وهتعدي 💪"
-              : "بداية كويسة، راجع الحلول تحت وجرّب تاني 🌱"}
+            {submitted.scorePct >= 85 ? "ممتاز! كمل على نفس المستوى"
+              : submitted.scorePct >= 65 ? "كويس جدًا، راجع الغلطات وهتعدي"
+              : "بداية كويسة، راجع الحلول تحت وجرّب تاني"}
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button type="button" className="rounded-xl bg-white px-4 py-2 font-black text-[#0b2a63]"
@@ -254,7 +311,7 @@ export function ModelSolver({ subjectId, index, mode }: {
             {index + 1 < 15 && (
               <button type="button" className="rounded-xl bg-white/20 px-4 py-2 font-black text-white"
                 onClick={() => nav({ tab: "models", subject: subjectId, index: index + 1, mode })}>
-                النموذج اللي بعده ←
+                النموذج اللي بعده <Icon name="forward" size={16} />
               </button>
             )}
           </div>
@@ -270,21 +327,18 @@ export function ModelSolver({ subjectId, index, mode }: {
               </h2>
             );
           const q = item;
-          const a = answers[q.num] ?? { chosen: -1, selfGrade: "" as const, revealed: false, written: "" };
-          const showFeedback = !!submitted || (mode === "practice" && a.chosen >= 0);
+          const a = answers[q.num] ?? { chosen: -1, selfGrade: "" as const, revealed: false, written: "", confirmed: false };
+          const showFeedback = !!submitted || (mode === "practice" && a.confirmed);
           return (
             <article key={i} className="card p-4" aria-label={`السؤال ${q.num}`}>
               <div className="flex items-start gap-2">
                 <span className="btn-grad flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black">
                   {q.num}
                 </span>
-                <p className="whitespace-pre-wrap font-bold leading-8">{q.text}</p>
+                <p className="whitespace-pre-wrap font-bold leading-8"><MathText text={q.text} /></p>
               </div>
-              {q.needsImage && (
-                <p className="mt-2 rounded-xl bg-[var(--surface2)] px-3 py-2 text-xs font-semibold text-[var(--dim)]">
-                  📌 السؤال ده في النموذج الرسمي معتمد على خريطة أو رسم في ورقة الامتحان؛
-                  الحل النموذجي موجود تحت، وراجع الشكل في نسخة النموذج الرسمية.
-                </p>
+              {(q.needsImage || hasFigure(subjectId, index, q.num)) && (
+                <QuestionFigure subject={subjectId} model={index} num={q.num} />
               )}
               {q.options ? (
                 <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={`اختيارات السؤال ${q.num}`}>
@@ -297,12 +351,12 @@ export function ModelSolver({ subjectId, index, mode }: {
                     else if (chosen) cls = "btn-grad";
                     return (
                       <button key={oi} type="button" role="radio" aria-checked={chosen}
-                        disabled={!!submitted}
+                        disabled={!!submitted || (mode === "practice" && a.confirmed)}
                         onClick={() => setAns(q.num, { chosen: oi })}
                         className={`${cls} rounded-xl px-4 py-3 text-start font-semibold`}>
-                        <span className="ms-1 font-black">({isRtl ? LETTERS[oi] : "abcd"[oi]})</span> {opt}
-                        {showFeedback && isCorrect && " ✓"}
-                        {showFeedback && chosen && !isCorrect && " ✗"}
+                        <span className="ms-1 font-black">({isRtl ? LETTERS[oi] : "abcd"[oi]})</span> <MathText text={opt} />
+                        {showFeedback && isCorrect && <Icon name="check" size={17} className="ms-1 text-[var(--good)]" />}
+                        {showFeedback && chosen && !isCorrect && <Icon name="x" size={17} className="ms-1 text-[var(--bad)]" />}
                       </button>
                     );
                   })}
@@ -312,26 +366,81 @@ export function ModelSolver({ subjectId, index, mode }: {
                   <label className="text-sm font-bold" htmlFor={`w-${q.num}`}>اكتب إجابتك هنا</label>
                   <textarea id={`w-${q.num}`} rows={3} value={a.written}
                     disabled={!!submitted}
+                    onPaste={() => flagCheat("paste_answer", q.num, `لصق إجابة في السؤال ${q.num}`)}
                     onChange={(e) => setAns(q.num, { written: e.target.value })}
-                    placeholder="اكتب حلك بنفسك الأول، وبعدين قارنه بالحل النموذجي…" />
+                    placeholder="اكتب حلك بنفسك الأول، وبعدين أكّد إجابتك عشان تشوف الحل النموذجي…" />
+                  {mode === "practice" && a.written.trim() && !a.confirmed && !submitted && (
+                    <button type="button" className="btn-grad mt-3 w-full rounded-xl px-4 py-2.5 font-black"
+                      aria-label={`تأكيد إجابة السؤال ${q.num}`}
+                      onClick={() => setAns(q.num, { confirmed: true })}>
+                      أكّد إجابتي
+                    </button>
+                  )}
                 </div>
               )}
-              {(mode === "practice" || submitted) && (
+              {mode === "practice" && q.options && a.chosen >= 0 && !a.confirmed && !submitted && (
+                <button type="button" className="btn-grad mt-3 w-full rounded-xl px-4 py-2.5 font-black"
+                  aria-label={`تأكيد إجابة السؤال ${q.num}`}
+                  onClick={() => setAns(q.num, { confirmed: true })}>
+                  أكّد الإجابة
+                </button>
+              )}
+              {showFeedback && q.options && a.chosen >= 0 && (
+                a.chosen === q.correct ? (
+                  <div className="mt-3 rounded-xl border-2 border-[var(--good)] px-4 py-3" role="status">
+                    <p className="flex items-center gap-1.5 font-black text-[var(--good)]">
+                      <Icon name="check" size={18} /> صح! أحسنت
+                    </p>
+                    <StepExplain question={q.text} correctAnswer={q.answer}
+                      myAnswer={q.options[a.chosen]} subject={data.subjectName} />
+                  </div>
+                ) : (
+                  <div className="mt-3 rounded-xl border-2 border-[var(--bad)] px-4 py-3" role="status">
+                    <p className="flex items-center gap-1.5 font-black text-[var(--bad)]">
+                      <Icon name="x" size={18} /> إجابتك غلط — الإجابة الصحيحة: <MathText text={q.answer} />
+                    </p>
+                    <StepExplain auto={mode === "practice"} question={q.text} correctAnswer={q.answer}
+                      myAnswer={q.options[a.chosen]} subject={data.subjectName} />
+                  </div>
+                )
+              )}
+              {submitted && !q.options && (
+                <div className="mt-3 rounded-xl bg-[var(--surface2)] px-4 py-3">
+                  <p className="text-xs font-black text-[var(--accent)]">الحل النموذجي</p>
+                  <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={q.answer} /></p>
+                  {a.written.trim() && (
+                    <WrittenGrade question={q.text} modelAnswer={q.answer} studentAnswer={a.written}
+                      subject={data.subjectName} />
+                  )}
+                </div>
+              )}
+              {mode === "practice" && !q.options && a.confirmed && !submitted && (
+                <WrittenGrade question={q.text} modelAnswer={q.answer} studentAnswer={a.written}
+                  subject={data.subjectName}
+                  onVerdict={(v) => setAns(q.num, { selfGrade: v })} />
+              )}
+              {(mode === "practice" || submitted) && q.options && (
                 <div className="mt-3">
-                  {!a.revealed && !submitted ? (
+                  {!a.revealed && !submitted && a.confirmed ? (
                     <button type="button" className="chip px-4 py-2 text-sm font-bold"
                       aria-label={`إظهار حل السؤال ${q.num}`}
-                      onClick={() => setAns(q.num, { revealed: true })}>
-                      👀 شوف الحل النموذجي
+                      onClick={() => {
+                        const answered = q.options ? a.chosen >= 0 : a.written.trim().length > 0;
+                        if (!answered)
+                          flagCheat("open_solution", q.num, `فتح حل السؤال ${q.num} قبل الإجابة`);
+                        setAns(q.num, { revealed: true });
+                      }}>
+                      <span className="flex items-center gap-1.5"><Icon name="eye" size={16} /> شوف الحل النموذجي</span>
                     </button>
                   ) : (
+                    a.revealed || submitted ? (
                     <div className="rounded-xl bg-[var(--surface2)] px-4 py-3">
                       <p className="text-xs font-black text-[var(--accent)]">الحل النموذجي</p>
-                      <p className="mt-1 whitespace-pre-wrap leading-8">{q.answer}</p>
+                      <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={q.answer} /></p>
                       {!q.options && !submitted && (
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <span className="text-sm font-bold">قيّم إجابتك بصدق:</span>
-                          {([["correct", "صح ✓"], ["partial", "نص صح ◐"], ["wrong", "غلط ✗"]] as const).map(([v, label]) => (
+                          {([["correct", "صح"], ["partial", "نص صح"], ["wrong", "غلط"]] as const).map(([v, label]) => (
                             <button key={v} type="button" aria-pressed={a.selfGrade === v}
                               onClick={() => setAns(q.num, { selfGrade: v })}
                               className={`rounded-full px-3 py-1.5 text-sm font-bold ${a.selfGrade === v ? "btn-grad" : "chip"}`}>
@@ -341,6 +450,7 @@ export function ModelSolver({ subjectId, index, mode }: {
                         </div>
                       )}
                     </div>
+                    ) : null
                   )}
                 </div>
               )}
@@ -396,8 +506,8 @@ export function SubjectChips({ boot, value, onChange }: {
       {boot.subjects.map((s) => (
         <button key={s.id} type="button" aria-pressed={value === s.id}
           onClick={() => onChange(s)}
-          className={`rounded-full px-3 py-2 text-sm font-bold ${value === s.id ? "btn-grad" : "chip"}`}>
-          {s.icon} {s.name}
+          className={`flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-bold ${value === s.id ? "btn-grad" : "chip"}`}>
+          <Icon name={s.icon} size={16} /> {s.name}
         </button>
       ))}
     </div>

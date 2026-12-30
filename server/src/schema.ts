@@ -10,7 +10,10 @@ export const students = sqliteTable("students", {
   passHash: text("pass_hash").notNull(),
   salt: text("salt").notNull(),
   recoveryHash: text("recovery_hash").notNull(),
-  avatar: text("avatar").notNull().default("🦉"),
+  avatar: text("avatar").notNull().default("bird"),
+  email: text("email").notNull().default(""),
+  googleSub: text("google_sub").notNull().default(""),
+  googlePicture: text("google_picture").notNull().default(""),
   academicYear: text("academic_year").notNull().default("2026/2027"),
   xp: integer("xp").notNull().default(0),
   streak: integer("streak").notNull().default(0),
@@ -138,4 +141,138 @@ export const customLessons = sqliteTable("custom_lessons", {
   title: text("title").notNull(),
   body: text("body").notNull().default(""),
   createdAt: ts("created_at"),
+});
+
+export const challenges = sqliteTable("challenges", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  code: text("code").notNull().unique(),
+  creatorId: integer("creator_id").notNull(),
+  subject: text("subject").notNull(),
+  modelIndex: integer("model_index").notNull(),
+  bonusAwarded: integer("bonus_awarded").notNull().default(0),
+  maxPlayers: integer("max_players").notNull().default(2),
+  timeLimitMinutes: integer("time_limit_minutes").notNull().default(0),
+  createdAt: ts("created_at"),
+});
+
+export const challengeParticipants = sqliteTable("challenge_participants", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  challengeId: integer("challenge_id").notNull(),
+  studentId: integer("student_id").notNull(),
+  total: integer("total").notNull().default(0),
+  correct: integer("correct").notNull().default(0),
+  scorePct: integer("score_pct").notNull().default(0),
+  finishedAt: integer("finished_at", { mode: "timestamp_ms" }),
+  joinedAt: ts("joined_at"),
+});
+
+export const academyProgress = sqliteTable("academy_progress", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  courseKey: text("course_key").notNull(),
+  lessonKey: text("lesson_key").notNull(),
+  createdAt: ts("created_at"),
+});
+
+export const academyCertificates = sqliteTable("academy_certificates", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  courseKey: text("course_key").notNull(),
+  courseTitle: text("course_title").notNull(),
+  code: text("code").notNull(),
+  createdAt: ts("created_at"),
+});
+
+export const focusSessions = sqliteTable("focus_sessions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  goal: text("goal").notNull().default(""),
+  minutes: integer("minutes").notNull().default(0),
+  createdAt: ts("created_at"),
+});
+
+export const studentSettings = sqliteTable("student_settings", {
+  studentId: integer("student_id").primaryKey(),
+  fontScale: integer("font_scale").notNull().default(100),
+  lang: text("lang").notNull().default("ar"),
+  term: integer("term").notNull().default(1),
+  notifStudy: integer("notif_study").notNull().default(1),
+  notifExam: integer("notif_exam").notNull().default(1),
+  notifWeekly: integer("notif_weekly").notNull().default(1),
+  notifContent: integer("notif_content").notNull().default(1),
+});
+
+export const cheatPenalties = sqliteTable("cheat_penalties", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  kind: text("kind").notNull(),
+  detail: text("detail").notNull().default(""),
+  context: text("context").notNull().default(""),
+  points: integer("points").notNull().default(0),
+  createdAt: ts("created_at"),
+});
+
+export const projects = sqliteTable("projects", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  title: text("title").notNull(),
+  category: text("category").notNull().default("برمجة"),
+  description: text("description").notNull().default(""),
+  link: text("link").notNull().default(""),
+  status: text("status").notNull().default("قيد التنفيذ"),
+  createdAt: ts("created_at"),
+});
+
+export const projectLikes = sqliteTable("project_likes", {
+  projectId: integer("project_id").notNull(),
+  studentId: integer("student_id").notNull(),
+});
+
+export const communityPosts = sqliteTable("community_posts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  category: text("category").notNull().default("عام"),
+  title: text("title").notNull(),
+  body: text("body").notNull().default(""),
+  createdAt: ts("created_at"),
+});
+
+export const communityAnswers = sqliteTable("community_answers", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  postId: integer("post_id").notNull(),
+  studentId: integer("student_id").notNull(),
+  body: text("body").notNull(),
+  createdAt: ts("created_at"),
+});
+
+export const creatorSubmissions = sqliteTable("creator_submissions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  title: text("title").notNull(),
+  category: text("category").notNull().default("عام"),
+  body: text("body").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: ts("created_at"),
+});
+
+export const friendships = sqliteTable("friendships", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  requesterId: integer("requester_id").notNull(),
+  addresseeId: integer("addressee_id").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: ts("created_at"),
+});
+
+export const challengeInvites = sqliteTable("challenge_invites", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  challengeId: integer("challenge_id").notNull(),
+  fromId: integer("from_id").notNull(),
+  toId: integer("to_id").notNull(),
+  status: text("status").notNull().default("pending"),
+  createdAt: ts("created_at"),
+});
+
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull().default(""),
 });

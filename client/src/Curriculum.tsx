@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
-import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, useApp } from "./lib";
+import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp } from "./lib";
+import { Icon } from "./icons";
 
 
 export function useCurriculum() {
@@ -16,16 +17,22 @@ export function CurriculumHome() {
   const { nav } = useApp();
   const curr = useCurriculum();
   const [term, setTerm] = useState<1 | 2>(1);
+  const [tab, setTab] = useState("subjects");
   if (curr.isPending) return <Spinner label="بنجهّز المنهج…" />;
-  if (!curr.data) return <Empty icon="⚠️" title="المنهج مش متاح دلوقتي" hint={errMsg(curr.error)} />;
+  if (!curr.data) return <Empty icon="alert" title="المنهج مش متاح دلوقتي" hint={errMsg(curr.error)} />;
   const data = curr.data;
   return (
     <div>
       <h1 className="text-2xl font-black">منهج ثالثة إعدادي ٢٠٢٦/٢٠٢٧</h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
-        الوحدات والدروس بترتيب كتب الطالب الرسمية. افتح أي درس وهتلاقي شرح Edrak AI وملخص
+        الوحدات والدروس بترتيب كتب الطالب الرسمية. افتح أي درس وهتلاقي شرح Ma3refa AI وملخص
         وبطاقات مراجعة واختبار سريع وفيديوهات شرح.
       </p>
+      <SubTabs label="أقسام المنهج" value={tab} onChange={setTab} tabs={[
+        { id: "subjects", label: "المواد والدروس", icon: "curriculum" },
+        { id: "formulas", label: "مركز القوانين", icon: "zap" },
+      ]} />
+      {tab === "subjects" && (<>
       <div className="mt-4 flex gap-2" role="group" aria-label="اختيار الترم">
         {([1, 2] as const).map((t) => (
           <button key={t} type="button" aria-pressed={term === t} onClick={() => setTerm(t)}
@@ -37,7 +44,7 @@ export function CurriculumHome() {
 
       {term === 2 ? (
         <div className="mt-5">
-          <Empty icon="📅" title="دروس الترم الثاني لسه ما صدرتش رسميًا"
+          <Empty icon="calendar" title="دروس الترم الثاني لسه ما صدرتش رسميًا"
             hint="كتب الترم الثاني ٢٠٢٦/٢٠٢٧ لم تصدر بعد. أول ما تصدر من الوزارة، الدروس هتتضاف هنا بترتيب الكتاب من لوحة الإدارة — من غير أي دروس مخترعة." />
           {data.customLessons.filter((l) => l.term === 2).length > 0 && (
             <>
@@ -64,8 +71,8 @@ export function CurriculumHome() {
                 aria-label={`منهج ${s.name}`}
                 onClick={() => nav({ tab: "curriculum", subject: s.id })}>
                 <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl text-2xl"
-                    style={{ background: `${s.color}22` }} aria-hidden>{s.icon}</span>
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl"
+                    style={{ background: `${s.color}22`, color: s.color }} aria-hidden><Icon name={s.icon} size={26} /></span>
                   <div className="flex-1">
                     <p className="font-black">{s.name}</p>
                     <p className="text-xs text-[var(--dim)]">
@@ -87,7 +94,9 @@ export function CurriculumHome() {
         </div>
       )}
 
-      <SectionTitle sub="أهم القوانين والقواعد في مكان واحد">⚡ مركز القوانين</SectionTitle>
+      </>)}
+      {tab === "formulas" && (<>
+      <SectionTitle sub="أهم القوانين والقواعد في مكان واحد"><Icon name="zap" size={24} className="text-[var(--accent)]" /> مركز القوانين</SectionTitle>
       <div className="space-y-3">
         {data.formulas.map((f) => (
           <details key={f.subject} className="card p-4">
@@ -103,6 +112,7 @@ export function CurriculumHome() {
           </details>
         ))}
       </div>
+      </>)}
     </div>
   );
 }
@@ -122,15 +132,15 @@ export function SubjectCurriculum({ subjectId }: { subjectId: string }) {
   });
   if (curr.isPending) return <Spinner />;
   const subject = curr.data?.subjects.find((s) => s.id === subjectId);
-  if (!subject) return <Empty icon="🔍" title="المادة مش موجودة" />;
+  if (!subject) return <Empty icon="search" title="المادة مش موجودة" />;
   const custom = (curr.data?.customLessons ?? []).filter((l) => l.subject === subjectId && l.term === 1);
   return (
     <div>
       <button type="button" className="chip px-4 py-2 text-sm font-bold"
-        onClick={() => nav({ tab: "curriculum" })}>→ كل المواد</button>
+        onClick={() => nav({ tab: "curriculum" })}><Icon name="back" size={16} /> كل المواد</button>
       <div className="mt-4 flex items-center gap-3">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl text-3xl"
-          style={{ background: `${subject.color}22` }} aria-hidden>{subject.icon}</span>
+        <span className="flex h-14 w-14 items-center justify-center rounded-2xl"
+          style={{ background: `${subject.color}22`, color: subject.color }} aria-hidden><Icon name={subject.icon} size={30} /></span>
         <div>
           <h1 className="text-2xl font-black">{subject.name}</h1>
           <p className="text-xs text-[var(--dim)]">{subject.source}</p>
@@ -138,7 +148,7 @@ export function SubjectCurriculum({ subjectId }: { subjectId: string }) {
       </div>
       <button type="button" className="btn-grad mt-4 w-full rounded-2xl px-5 py-3 font-black"
         onClick={() => nav({ tab: "models", subject: subjectId === "tech" ? "tech" : subjectId })}>
-        حل النماذج الاسترشادية في {subject.name} ←
+        حل النماذج الاسترشادية في {subject.name} <Icon name="forward" size={16} />
       </button>
       {subject.units.map((u) => (
         <div key={u.title}>
@@ -163,7 +173,7 @@ export function SubjectCurriculum({ subjectId }: { subjectId: string }) {
                   <span className={`font-bold ${l.done ? "text-[var(--dim)] line-through" : ""}`}>{l.title}</span>
                   {l.focus && <span className="block text-xs text-[var(--dim)]">{l.focus}</span>}
                 </button>
-                <span aria-hidden className="text-[var(--dim)]">‹</span>
+                <span aria-hidden className="text-[var(--dim)]"><Icon name="chevron" size={18} /></span>
               </div>
             ))}
           </div>
@@ -201,17 +211,27 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
   const lesson = curr.data?.subjects.find((s) => s.id === subjectId)
     ?.units.flatMap((u) => u.lessons).find((l) => l.key === lessonKey);
 
+  const [teachText, setTeachText] = useState("");
+  const [offlineSaved, setOfflineSaved] = useState(
+    () => Boolean(localStorage.getItem(`edrakx-offline-${lessonKey}`)));
   const askAi = useMutation({
-    mutationFn: (mode: "teacher" | "revision" | "explain") =>
+    mutationFn: (mode: "teacher" | "revision" | "explain" | "summarize" | "teachback") =>
       api.aiChat({
         token: token ?? undefined, mode, subject: subjectName,
         message: mode === "revision"
           ? `اعمل ملخص مراجعة لدرس «${lessonTitle}» في مادة ${subjectName} لطالب ثالثة إعدادي: أهم النقاط والتعريفات والقوانين والغلطات الشائعة.`
-          : `اشرح درس «${lessonTitle}» في مادة ${subjectName} لطالب ثالثة إعدادي من الصفر، خطوة بخطوة وبأمثلة، واذكر أهم ما يأتي منه في الامتحان.`,
+          : mode === "summarize"
+            ? `اعمل خريطة ذهنية نصية لدرس «${lessonTitle}» في مادة ${subjectName}: الفكرة الرئيسية في النص، وفروعها، وتحت كل فرع نقاطه، بشكل شجري واضح بمسافات بادئة.`
+            : mode === "teachback"
+              ? `أنا طالب ثالثة إعدادي وهشرح درس «${lessonTitle}» (${subjectName}) بكلامي، قيّم فهمي وصحح الناقص: ${teachText}`
+              : `اشرح درس «${lessonTitle}» في مادة ${subjectName} لطالب ثالثة إعدادي من الصفر: أهداف التعلم، شرح مبسط، أمثلة، أهم النقاط والمصطلحات والتعريفات، وأهم ما يأتي منه في الامتحان، وسؤال فهم في الآخر.`,
       }),
     onSuccess: (r, mode) => {
       setAiText(r.reply);
-      setAiLabel(mode === "revision" ? "ملخص مراجعة من Edrak AI" : "شرح Edrak AI");
+      setAiLabel(mode === "revision" ? "ملخص مراجعة من Ma3refa AI"
+        : mode === "summarize" ? "خريطة ذهنية من Ma3refa AI"
+        : mode === "teachback" ? "تقييم Ma3refa AI لشرحك"
+        : "شرح Ma3refa AI");
       setError("");
     },
     onError: (e) => setError(errMsg(e)),
@@ -262,36 +282,62 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
   return (
     <div>
       <button type="button" className="chip px-4 py-2 text-sm font-bold"
-        onClick={() => nav({ tab: "curriculum", subject: subjectId })}>→ منهج {subjectName}</button>
+        onClick={() => nav({ tab: "curriculum", subject: subjectId })}><Icon name="back" size={16} /> منهج {subjectName}</button>
       <h1 className="mt-4 text-2xl font-black leading-snug">{lessonTitle}</h1>
       <p className="mt-1 text-sm text-[var(--dim)]">{subjectName} — الترم الأول ٢٠٢٦/٢٠٢٧</p>
       {lesson?.focus && <p className="chip mt-3 inline-block px-3 py-1.5 text-sm font-bold">{lesson.focus}</p>}
+      <div className="card mt-4 p-4">
+        <p className="flex items-center gap-2 font-black"><Icon name="target" size={19} className="text-[var(--accent)]" /> أهداف الدرس</p>
+        <ul className="mt-2 list-inside list-disc space-y-1 text-sm leading-7">
+          <li>تفهم الفكرة الرئيسية في «{lessonTitle}» وتقدر تشرحها بكلامك.</li>
+          <li>تعرف المصطلحات والتعريفات والقوانين الأساسية في الدرس.</li>
+          <li>تحل أسئلة عليه من النماذج الاسترشادية الرسمية من غير ما تبص على الحل.</li>
+        </ul>
+      </div>
 
       <div className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <button type="button" className="btn-grad rounded-2xl px-3 py-3 font-black"
           disabled={askAi.isPending} onClick={() => guard(() => askAi.mutate("teacher"))}>
-          🧠 اشرح لي الدرس
+          <span className="flex items-center justify-center gap-2"><Icon name="ai" size={19} /> اشرح لي الدرس</span>
         </button>
         <button type="button" className="chip rounded-2xl px-3 py-3 font-black"
           disabled={askAi.isPending} onClick={() => guard(() => askAi.mutate("revision"))}>
-          📝 ملخص مراجعة
+          <span className="flex items-center justify-center gap-2"><Icon name="revision" size={19} /> ملخص مراجعة</span>
         </button>
         <button type="button" className="chip rounded-2xl px-3 py-3 font-black"
           disabled={askAi.isPending} onClick={() => guard(() => askAi.mutate("explain"))}>
-          💡 اشرح بطريقة تانية
+          <span className="flex items-center justify-center gap-2"><Icon name="lightbulb" size={19} /> اشرح بطريقة تانية</span>
         </button>
         <button type="button" className="chip rounded-2xl px-3 py-3 font-black"
           disabled={makeCards.isPending} onClick={() => guard(() => makeCards.mutate())}>
-          🃏 بطاقات مراجعة
+          <span className="flex items-center justify-center gap-2"><Icon name="flashcards" size={19} /> بطاقات مراجعة</span>
         </button>
         <button type="button" className="chip rounded-2xl px-3 py-3 font-black"
           onClick={() => nav({ tab: "exams" })}>
-          📝 اختبار على الدرس
+          <span className="flex items-center justify-center gap-2"><Icon name="exams" size={19} /> اختبار على الدرس</span>
+        </button>
+        <button type="button" className="chip rounded-2xl px-3 py-3 font-black"
+          disabled={askAi.isPending} onClick={() => guard(() => askAi.mutate("summarize"))}>
+          <span className="flex items-center justify-center gap-2"><Icon name="layers" size={19} /> خريطة ذهنية</span>
+        </button>
+        <button type="button" className="chip rounded-2xl px-3 py-3 font-black"
+          aria-pressed={offlineSaved}
+          onClick={() => {
+            if (offlineSaved) {
+              localStorage.removeItem(`edrakx-offline-${lessonKey}`);
+              setOfflineSaved(false);
+            } else {
+              localStorage.setItem(`edrakx-offline-${lessonKey}`,
+                JSON.stringify({ subjectName, lessonTitle, text: aiText, savedAt: new Date().toISOString() }));
+              setOfflineSaved(true);
+            }
+          }}>
+          <span className="flex items-center justify-center gap-2"><Icon name="offline" size={19} /> {offlineSaved ? "محفوظ دون اتصال" : "احفظ دون اتصال"}</span>
         </button>
         <button type="button" className="chip rounded-2xl px-3 py-3 font-black"
           aria-pressed={saved === true}
           onClick={() => guard(() => bookmark.mutate())}>
-          {saved ? "🔖 محفوظ" : "🔖 احفظ الدرس"}
+          <span className="flex items-center justify-center gap-2"><Icon name="bookmark" size={19} /> {saved ? "محفوظ" : "احفظ الدرس"}</span>
         </button>
       </div>
 
@@ -300,11 +346,11 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
           checked={lesson?.done ?? false}
           aria-label="تعليم الدرس كمكتمل"
           onChange={(e) => guard(() => toggleDone.mutate(e.target.checked))} />
-        خلّصت الدرس ده {lesson?.done ? "✓" : "(+١٠ نقاط XP أول مرة)"}
+        خلّصت الدرس ده {lesson?.done ? "" : "(+١٠ نقاط XP أول مرة)"}
       </label>
 
       <ErrorNote message={error} />
-      {(askAi.isPending || makeCards.isPending) && <Spinner label="Edrak AI بيجهّز لك الشرح…" />}
+      {(askAi.isPending || makeCards.isPending) && <Spinner label="Ma3refa AI بيجهّز لك الشرح…" />}
       {aiText && (
         <div className="card mt-5 p-5">
           <p className="text-xs font-black text-[var(--accent)]">
@@ -316,12 +362,43 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
               tab: "ai", subject: subjectName,
               preset: `عندي سؤال في درس «${lessonTitle}» (${subjectName}): `,
             })}>
-            اسأل Edrak AI عن الدرس ده ←
+            اسأل Ma3refa AI عن الدرس ده <Icon name="forward" size={16} />
           </button>
         </div>
       )}
 
-      <SectionTitle sub="بحث حقيقي في يوتيوب عن شرح الدرس">🎬 فيديوهات شرح</SectionTitle>
+      <div className="card mt-5 p-4">
+        <p className="flex items-center gap-2 font-black"><Icon name="gradcap" size={20} className="text-[var(--accent)]" /> Teach Me Back — علّمني إنت</p>
+        <p className="mt-1 text-sm text-[var(--dim)]">
+          اشرح الدرس بكلامك كأنك بتعلّم صاحبك، وMa3refa AI هيقيّم فهمك ويقولك إيه الناقص.
+        </p>
+        <label className="mt-3 block text-sm font-bold" htmlFor="teachback-text">شرحك للدرس</label>
+        <textarea id="teachback-text" rows={4} value={teachText}
+          onChange={(e) => setTeachText(e.target.value)}
+          placeholder="اكتب شرحك هنا…" />
+        <button type="button" className="btn-grad mt-3 w-full rounded-2xl px-5 py-3 font-black"
+          disabled={askAi.isPending}
+          onClick={() => {
+            if (!teachText.trim()) { setError("اكتب شرحك الأول."); return; }
+            guard(() => askAi.mutate("teachback"));
+          }}>
+          قيّم شرحي
+        </button>
+        {aiText && (
+          <button type="button" className="chip mt-3 w-full rounded-2xl px-5 py-3 font-black"
+            onClick={() => {
+              const url = URL.createObjectURL(new Blob(
+                [`${subjectName} — ${lessonTitle}\n\n${aiText}`], { type: "text/plain" }));
+              const a = document.createElement("a");
+              a.href = url; a.download = `${lessonTitle}.txt`; a.click();
+              URL.revokeObjectURL(url);
+            }}>
+            <span className="flex items-center justify-center gap-2"><Icon name="download" size={18} /> نزّل الملخص للقراءة دون اتصال</span>
+          </button>
+        )}
+      </div>
+
+      <SectionTitle sub="بحث حقيقي في يوتيوب عن شرح الدرس — الفيديو بيشتغل بتضمين يوتيوب الرسمي"><Icon name="clapperboard" size={24} className="text-[var(--accent)]" /> فيديوهات شرح</SectionTitle>
       {!videos.data && !videos.isFetching && (
         <button type="button" className="btn-grad w-full rounded-2xl px-5 py-3 font-black"
           onClick={() => videos.refetch()}>
@@ -332,17 +409,43 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
       {videos.error && <ErrorNote message={errMsg(videos.error)} />}
       {videos.data && (
         videos.data.results.length === 0
-          ? <Empty icon="🎬" title="مفيش نتائج فيديو للدرس ده دلوقتي" />
+          ? <Empty icon="clapperboard" title="مفيش نتائج فيديو للدرس ده دلوقتي" />
           : (
             <div className="space-y-2">
-              {videos.data.results.map((v) => (
-                <a key={v.url} href={v.url} target="_blank" rel="noreferrer"
-                  className="card block p-4 transition hover:-translate-y-0.5">
-                  <p className="font-bold leading-7">▶️ {v.title}</p>
-                  <p className="mt-1 text-xs text-[var(--dim)]">{v.source}</p>
-                  {v.snippet && <p className="mt-1 text-sm text-[var(--dim)]">{v.snippet}</p>}
-                </a>
-              ))}
+              {videos.data.results.map((v) => {
+                const ytId = v.url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/)?.[1];
+                return (
+                  <article key={v.url} className="card p-4">
+                    <p className="flex items-start gap-2 font-bold leading-7"><Icon name="play" size={19} className="mt-1 text-[var(--accent)]" /> {v.title}</p>
+                    <p className="mt-1 text-xs text-[var(--dim)]">{v.source}</p>
+                    {v.snippet && <p className="mt-1 text-sm text-[var(--dim)]">{v.snippet}</p>}
+                    {ytId && (
+                      <iframe title={`فيديو شرح: ${v.title}`} loading="lazy"
+                        src={`https://www.youtube-nocookie.com/embed/${ytId}`}
+                        allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen
+                        className="mt-3 aspect-video w-full rounded-xl border border-[var(--border)]" />
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <a href={v.url} target="_blank" rel="noreferrer" className="chip px-3.5 py-2 text-sm font-bold">
+                        افتح على يوتيوب
+                      </a>
+                      <button type="button" className="chip px-3.5 py-2 text-sm font-bold"
+                        aria-label={`حفظ فيديو ${v.title} في المفضلة`}
+                        onClick={() => guard(() => {
+                          api.toggleBookmark({
+                            token: token ?? undefined, kind: "video", ref: v.url,
+                            title: v.title,
+                          }).then((r) => setAiText(r.saved
+                            ? "اتحفظ الفيديو في محفوظاتك."
+                            : "اتشال الفيديو من محفوظاتك."))
+                            .catch((e) => setError(errMsg(e)));
+                        })}>
+                        <span className="flex items-center gap-1.5"><Icon name="bookmark" size={16} /> مفضلة</span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
               <p className="text-xs text-[var(--dim)]">
                 الفيديوهات دي من قنوات تعليمية على يوتيوب وبتتفتح هناك؛ المنصة ما بتعيدش نشرها.
               </p>

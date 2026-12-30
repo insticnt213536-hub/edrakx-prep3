@@ -8,7 +8,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { z } from "zod";
 import * as schema from "./schema";
-import type { Ctx } from "./sdk";
+import type { Ctx, Db } from "./sdk";
 
 const projectRoot = resolve(import.meta.dir, "../..");
 export const dataDir = resolve(process.env.DATA_DIR?.trim() || join(projectRoot, "data"));
@@ -80,7 +80,28 @@ async function applyMigrations() {
 }
 await applyMigrations();
 
-const db = drizzle(sqlite, { schema });
+const rawDb = drizzle(sqlite, { schema });
+/* batch زي واجهة المنصة الأصلية: تنفيذ متتابع داخل معاملة واحدة. */
+const db = new Proxy(rawDb, {
+  get(target, prop, receiver) {
+    if (prop === "batch") {
+      return async (statements: readonly PromiseLike<unknown>[]) => {
+        const results: unknown[] = [];
+        sqlite.exec("BEGIN");
+        try {
+          for (const statement of statements) results.push(await statement);
+          sqlite.exec("COMMIT");
+        } catch (error) {
+          sqlite.exec("ROLLBACK");
+          throw error;
+        }
+        return results;
+      };
+    }
+    const value = Reflect.get(target, prop, receiver);
+    return typeof value === "function" ? value.bind(target) : value;
+  },
+}) as unknown as Db;
 
 export function databaseHealth(): boolean {
   const row = sqlite.query<{ ok: number }, []>("SELECT 1 AS ok").get();
@@ -141,7 +162,7 @@ export function isAdminToken(token: string | null): boolean {
   return safeEqual(sig, hmac(`admin:${exp}`));
 }
 
-/* ---------- Edrak AI (اختياري بمفتاح API متوافق مع OpenAI) ---------- */
+/* ---------- Ma3refa AI (اختياري بمفتاح API متوافق مع OpenAI) ---------- */
 async function completeWithAi<T>(
   prompt: string,
   options: {
@@ -154,7 +175,7 @@ async function completeWithAi<T>(
   const apiKey = (process.env.AI_API_KEY || process.env.OPENAI_API_KEY)?.trim();
   if (!apiKey) {
     throw new Error(
-      "Edrak AI مش مفعّل على النسخة دي لسه. صاحب المنصة يقدر يفعّله بإضافة AI_API_KEY في متغيرات Railway، وباقي المنصة شغالة عادي.",
+      "Ma3refa AI مش مفعّل على النسخة دي لسه. صاحب المنصة يقدر يفعّله بإضافة AI_API_KEY في متغيرات Railway، وباقي المنصة شغالة عادي.",
     );
   }
   const baseUrl = (process.env.AI_BASE_URL?.trim() || "https://api.openai.com/v1")
@@ -202,23 +223,23 @@ async function completeWithAi<T>(
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
-    throw new Error("Edrak AI ما ردش دلوقتي، جرّب تاني بعد شوية.");
+    throw new Error("Ma3refa AI ما ردش دلوقتي، جرّب تاني بعد شوية.");
   }
   if (!response.ok) {
     console.error(`AI provider returned ${response.status}`);
-    throw new Error("Edrak AI ما ردش دلوقتي، جرّب تاني بعد شوية.");
+    throw new Error("Ma3refa AI ما ردش دلوقتي، جرّب تاني بعد شوية.");
   }
   const payload = (await response.json().catch(() => null)) as
     | { choices?: Array<{ message?: { content?: string } }> }
     | null;
   const answer = payload?.choices?.[0]?.message?.content?.trim();
-  if (!answer) throw new Error("Edrak AI رجّع رد فاضي، جرّب تاني.");
+  if (!answer) throw new Error("Ma3refa AI رجّع رد فاضي، جرّب تاني.");
   if (wantsText) return options.schema.parse(answer);
   const jsonText = answer.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   try {
     return options.schema.parse(JSON.parse(jsonText));
   } catch {
-    throw new Error("Edrak AI رجّع رد مش مظبوط، جرّب تاني.");
+    throw new Error("Ma3refa AI رجّع رد مش مظبوط، جرّب تاني.");
   }
 }
 
