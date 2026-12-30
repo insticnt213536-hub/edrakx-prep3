@@ -10,9 +10,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Unzip archive to root
         run: |
-          if [ -f edrakx-prep3-railway.zip ]; then
-            unzip -o edrakx-prep3-railway.zip
-            rm edrakx-prep3-railway.zip
+          if [ -f ma3refa-railway.zip ]; then
+            find . -mindepth 1 -maxdepth 1 ! -name .git ! -name .github ! -name ma3refa-railway.zip -exec rm -rf {} +
+            unzip -o ma3refa-railway.zip
+            rm ma3refa-railway.zip
           fi
           ls -la
       - name: Commit and push
@@ -20,5 +21,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet || git commit -m "Unzip edrakx-prep3-railway.zip"
+          git diff --cached --quiet || git commit -m "Unzip ma3refa-railway.zip"
           git push
