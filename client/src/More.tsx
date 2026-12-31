@@ -16,6 +16,7 @@ import {
   SectionTitle, Spinner, SubTabs, todayStr, useApp, MathText } from "./lib";
 import { ACADEMY, CODE_TRACKS } from "./catalog";
 import { AVATARS, Icon } from "./icons";
+import { KnowledgePassport } from "./Universe";
 
 type Boot = ApiResponse<typeof api, "getBootstrap">;
 
@@ -550,7 +551,7 @@ function OfflineLibrary() {
   const [items, setItems] = useState<{ key: string; subjectName: string; lessonTitle: string; text: string }[]>(() => {
     const out: { key: string; subjectName: string; lessonTitle: string; text: string }[] = [];
     for (const k of storage.keys()) {
-      if (!k?.startsWith("edrakx-offline-")) continue;
+      if (!k.startsWith("edrakx-offline-")) continue;
       try {
         const v = JSON.parse(storage.getItem(k) ?? "{}") as
           { subjectName?: string; lessonTitle?: string; text?: string };
@@ -1027,6 +1028,8 @@ export function Profile({ boot }: { boot: Boot }) {
         </div>
       </div>
 
+      <KnowledgePassport />
+
       <SectionTitle>تعديل بياناتي</SectionTitle>
       <form className="card space-y-4 p-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <div>
@@ -1103,20 +1106,189 @@ export function Profile({ boot }: { boot: Boot }) {
   );
 }
 
-/* ---------------- الإدارة ---------------- */
+/* ---------------- الإدارة ----------------
+   اللوحة مقفولة بباسورد: أول مرة صاحب المنصة يعمل الباسورد، وبعدها
+   كل مرة يفتح اللوحة يكتبه. جلسة الإدارة في ذاكرة الصفحة بس — الخروج
+   من اللوحة أو قفلها أو انتهاء ساعتين يرجّع شاشة الباسورد. */
+type AdminSession = { adminToken: string; expiresAt: number };
+
+function AdminPasswordGate({ configured, lockedUntil, onUnlock }: {
+  configured: boolean;
+  lockedUntil: number;
+  onUnlock: (session: AdminSession) => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [setupCode, setSetupCode] = useState("");
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+  const submit = useMutation({
+    mutationFn: async () => configured
+      ? await api.adminUnlock({ password })
+      : await api.adminSetupPassword({ password, confirmPassword, setupCode }),
+    onSuccess: (session) => { setPassword(""); setConfirmPassword(""); onUnlock(session); },
+    onError: (e) => setError(errMsg(e)),
+  });
+  const lockedMinutes = lockedUntil > Date.now()
+    ? Math.max(1, Math.ceil((lockedUntil - Date.now()) / 60000)) : 0;
+  return (
+    <div className="mx-auto max-w-md">
+      <form className="card mt-6 space-y-4 p-6" onSubmit={(e) => {
+        e.preventDefault();
+        if (!password) { setError("اكتب باسورد الإدارة."); return; }
+        if (!configured && password.length < 8) {
+          setError("الباسورد لازم يكون ٨ حروف أو أرقام على الأقل."); return;
+        }
+        if (!configured && !setupCode.trim()) {
+          setError("اكتب كود إعداد الإدارة اللي اتحط في متغيرات Railway."); return;
+        }
+        if (!configured && password !== confirmPassword) {
+          setError("الباسورد وتأكيده مش زي بعض."); return;
+        }
+        setError("");
+        submit.mutate();
+      }}>
+        <div className="text-center">
+          <span className="btn-grad mx-auto flex h-16 w-16 items-center justify-center rounded-full" aria-hidden>
+            <Icon name="lock" size={32} />
+          </span>
+          <h1 className="mt-4 text-2xl font-black">
+            {configured ? "لوحة الإدارة مقفولة" : "اعمل باسورد للوحة الإدارة"}
+          </h1>
+          <p className="mt-2 text-sm leading-7 text-[var(--dim)]">
+            {configured
+              ? "اكتب باسورد الإدارة عشان تفتح لوحة التحكم."
+              : "دي أول مرة تفتح اللوحة. اختار باسورد من ٨ حروف أو أرقام على الأقل، وهتكتبه كل مرة تفتح لوحة الإدارة بعد كده."}
+          </p>
+          {lockedMinutes > 0 && (
+            <p className="alert-warning mt-3 rounded-xl px-4 py-3 text-sm font-bold">
+              اللوحة مقفولة مؤقتًا بعد محاولات غلط كتير. جرّب بعد {arNum(lockedMinutes)} دقيقة.
+            </p>
+          )}
+        </div>
+        <div>
+          <label className="text-sm font-bold" htmlFor="admin-password">
+            {configured ? "باسورد الإدارة" : "الباسورد الجديد"}
+          </label>
+          <div className="mt-1 flex gap-2">
+            {configured ? (
+              <input {...FIELDS.adminUnlock.password}
+                id="admin-password" type={show ? "text" : "password"} value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                autoFocus dir="ltr" className="text-left" />
+            ) : (
+              <input {...FIELDS.adminSetupPassword.password}
+                id="admin-password" type={show ? "text" : "password"} value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                autoFocus dir="ltr" className="text-left" />
+            )}
+            <button type="button" className="chip shrink-0 px-4 py-2 text-sm font-black"
+              aria-label={show ? "إخفاء باسورد الإدارة" : "إظهار باسورد الإدارة"}
+              aria-pressed={show} onClick={() => setShow((v) => !v)}>
+              {show ? "إخفاء" : "إظهار"}
+            </button>
+          </div>
+        </div>
+        {!configured && (
+          <div>
+            <label className="text-sm font-bold" htmlFor="admin-setup-code">كود إعداد الإدارة</label>
+            <input id="admin-setup-code" type="text" value={setupCode}
+              onChange={(e) => setSetupCode(e.target.value)}
+              autoComplete="off" dir="ltr" className="mt-1 text-left"
+              placeholder="ADMIN_SETUP_CODE" />
+            <p className="mt-1 text-xs leading-6 text-[var(--dim)]">
+              الكود السري اللي صاحب المنصة حطه في متغيرات Railway، عشان محدش غيره يعمل باسورد اللوحة أول مرة.
+            </p>
+          </div>
+        )}
+        {!configured && (
+          <div>
+            <label className="text-sm font-bold" htmlFor="admin-confirm-password">تأكيد الباسورد</label>
+            <input {...FIELDS.adminSetupPassword.confirmPassword}
+              id="admin-confirm-password" type={show ? "text" : "password"}
+              value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password" dir="ltr" className="mt-1 text-left" />
+          </div>
+        )}
+        <ErrorNote message={error} />
+        <button type="submit" className="btn-grad w-full rounded-2xl px-5 py-3 font-black"
+          disabled={submit.isPending}>
+          {submit.isPending
+            ? "بنفتح اللوحة…"
+            : configured ? "افتح لوحة الإدارة" : "احفظ الباسورد وافتح اللوحة"}
+        </button>
+        <p className="text-center text-xs leading-6 text-[var(--dim)]">
+          خمس محاولات غلط ورا بعض تقفل اللوحة ربع ساعة.
+        </p>
+      </form>
+    </div>
+  );
+}
+
 export function Admin() {
+  const qc = useQueryClient();
+  const [session, setSession] = useState<AdminSession | null>(null);
+  const status = useQuery({
+    queryKey: ["admin-password-status"],
+    queryFn: () => api.adminPasswordStatus({}),
+    enabled: !session,
+  });
+  const lockLocal = () => {
+    setSession(null);
+    qc.removeQueries({ queryKey: ["admin"] });
+    qc.removeQueries({ queryKey: ["admin-ai"] });
+    void qc.invalidateQueries({ queryKey: ["admin-password-status"] });
+  };
+  useEffect(() => {
+    if (!session) return;
+    const timer = window.setTimeout(lockLocal, Math.max(0, session.expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+    // lockLocal ثابتة المعنى: قفل محلي ومسح بيانات اللوحة من الذاكرة
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session]);
+  if (session)
+    return <AdminPanel session={session} onSessionChange={setSession} onLock={lockLocal} />;
+  if (status.isPending) return <Spinner label="بنجهّز قفل لوحة الإدارة…" />;
+  if (!status.data)
+    return <Empty icon="lock" title="القسم ده للإدارة بس" hint={errMsg(status.error)} />;
+  return (
+    <AdminPasswordGate
+      configured={status.data.configured}
+      lockedUntil={status.data.lockedUntil}
+      onUnlock={(next) => {
+        setSession(next);
+        void qc.invalidateQueries({ queryKey: ["admin-password-status"] });
+      }}
+    />
+  );
+}
+
+function AdminPanel({ session, onSessionChange, onLock }: {
+  session: AdminSession;
+  onSessionChange: (session: AdminSession) => void;
+  onLock: () => void;
+}) {
+  const adminToken = session.adminToken;
   const invalidate = useInvalidate();
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [annTitle, setAnnTitle] = useState("");
   const [annBody, setAnnBody] = useState("");
   const [lesson, setLesson] = useState({ subject: "science", term: 2, unit: "", title: "", body: "" });
-  const stats = useQuery({ queryKey: ["admin"], queryFn: () => api.adminStats({}) });
+  const [passwordForm, setPasswordForm] = useState({ current: "", next: "", confirm: "" });
+  const stats = useQuery({
+    queryKey: ["admin", adminToken],
+    queryFn: () => api.adminStats({ adminToken }),
+  });
   const googleConfig = useQuery({
     queryKey: ["google-config"], queryFn: () => api.getGoogleConfig({}),
   });
   const [googleClientId, setGoogleClientId] = useState<string | null>(null);
   const saveGoogle = useMutation({
     mutationFn: () => api.adminSetGoogleClientId({
+      adminToken,
       clientId: (googleClientId ?? googleConfig.data?.clientId ?? "").trim(),
     }),
     onSuccess: () => invalidate("google-config"),
@@ -1124,37 +1296,73 @@ export function Admin() {
   });
   const ann = useMutation({
     mutationFn: (v: { action: "add" | "delete"; id?: number }) =>
-      api.adminAnnouncement({ ...v, title: annTitle, body: annBody }),
+      api.adminAnnouncement({ adminToken, ...v, title: annTitle, body: annBody }),
     onSuccess: () => { setAnnTitle(""); setAnnBody(""); invalidate("admin", "bootstrap"); },
     onError: (e) => setError(errMsg(e)),
   });
-  const aiPanel = useQuery({ queryKey: ["admin-ai"], queryFn: () => api.adminAiPanel({}) });
+  const aiPanel = useQuery({
+    queryKey: ["admin-ai", adminToken],
+    queryFn: () => api.adminAiPanel({ adminToken }),
+  });
   const [planLimits, setPlanLimits] = useState<Record<string, string>>({});
   const [planUser, setPlanUser] = useState("");
   const [planName, setPlanName] = useState<"FREE" | "PLUS" | "EXTRA" | "PRO">("PLUS");
   const saveLimit = useMutation({
     mutationFn: (v: { plan: "FREE" | "PLUS" | "EXTRA" | "PRO"; dailyLimit: number }) =>
-      api.adminSetPlanLimit(v),
+      api.adminSetPlanLimit({ adminToken, ...v }),
     onSuccess: () => invalidate("admin-ai"),
     onError: (e) => setError(errMsg(e)),
   });
   const setStudentPlan = useMutation({
-    mutationFn: () => api.adminSetStudentPlan({ username: planUser.trim(), plan: planName }),
+    mutationFn: () => api.adminSetStudentPlan({ adminToken, username: planUser.trim(), plan: planName }),
     onSuccess: () => invalidate("admin-ai"),
     onError: (e) => setError(errMsg(e)),
   });
   const customLesson = useMutation({
     mutationFn: (v: { action: "add" | "delete"; id?: number }) =>
-      api.adminCustomLesson({ ...v, ...lesson }),
+      api.adminCustomLesson({ adminToken, ...v, ...lesson }),
     onSuccess: () => { setLesson({ ...lesson, unit: "", title: "", body: "" }); invalidate("admin", "curriculum"); },
     onError: (e) => setError(errMsg(e)),
   });
+  const lock = useMutation({
+    mutationFn: () => api.adminLock({ adminToken }),
+    onSettled: () => onLock(),
+  });
+  const changePassword = useMutation({
+    mutationFn: () => api.adminChangePassword({
+      adminToken,
+      currentPassword: passwordForm.current,
+      newPassword: passwordForm.next,
+      confirmPassword: passwordForm.confirm,
+    }),
+    onSuccess: (next) => {
+      onSessionChange(next);
+      setPasswordForm({ current: "", next: "", confirm: "" });
+      setError("");
+      setNotice("اتغيّر باسورد لوحة الإدارة، والجلسات التانية اتقفلت.");
+    },
+    onError: (e) => { setNotice(""); setError(errMsg(e)); },
+  });
   if (stats.isPending) return <Spinner />;
-  if (!stats.data) return <Empty icon="lock" title="القسم ده للإدارة بس" hint={errMsg(stats.error)} />;
+  if (!stats.data)
+    return (
+      <Empty icon="lock" title="لوحة الإدارة مقفولة" hint={errMsg(stats.error)}
+        action={(
+          <button type="button" className="btn-grad rounded-xl px-5 py-2.5 font-black"
+            onClick={onLock}>اكتب الباسورد تاني</button>
+        )} />
+    );
   const d = stats.data;
   return (
     <div>
-      <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="admin" size={28} className="text-[var(--accent-strong)]" /> لوحة تحكم الإدارة</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="admin" size={28} className="text-[var(--accent-strong)]" /> لوحة تحكم الإدارة</h1>
+        <button type="button" className="chip flex items-center gap-2 px-4 py-2 font-black"
+          aria-label="قفل لوحة تحكم الإدارة" disabled={lock.isPending}
+          onClick={() => lock.mutate()}>
+          <Icon name="lock" size={18} /> اقفل اللوحة
+        </button>
+      </div>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[["طلاب مسجلين", d.students], ["محاولات حل", d.attempts], ["ملفات مرفوعة", d.files],
           ["تحديات أصدقاء", d.challenges], ["دقائق تركيز", d.focusMinutes],
@@ -1166,6 +1374,55 @@ export function Admin() {
         ))}
       </div>
       <ErrorNote message={error} />
+      {notice && (
+        <p role="status" className="alert-success mt-3 rounded-xl px-4 py-3 text-sm font-bold">
+          {notice}
+        </p>
+      )}
+
+      <SectionTitle sub="اللوحة بتتقفل لوحدها بعد ساعتين، أو على طول بزر «اقفل اللوحة» فوق.">
+        <Icon name="lock" size={24} className="text-[var(--accent-strong)]" /> باسورد لوحة الإدارة
+      </SectionTitle>
+      <form className="card space-y-3 p-4" onSubmit={(e) => {
+        e.preventDefault();
+        if (!passwordForm.current) { setError("اكتب الباسورد الحالي."); return; }
+        if (passwordForm.next.length < 8) {
+          setError("الباسورد الجديد لازم يكون ٨ حروف أو أرقام على الأقل."); return;
+        }
+        if (passwordForm.next !== passwordForm.confirm) {
+          setError("الباسورد الجديد وتأكيده مش زي بعض."); return;
+        }
+        setError("");
+        changePassword.mutate();
+      }}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="text-sm font-bold" htmlFor="admin-current-password">الباسورد الحالي</label>
+            <input {...FIELDS.adminChangePassword.currentPassword}
+              id="admin-current-password" type="password" value={passwordForm.current}
+              onChange={(e) => setPasswordForm({ ...passwordForm, current: e.target.value })}
+              autoComplete="current-password" dir="ltr" className="mt-1 text-left" />
+          </div>
+          <div>
+            <label className="text-sm font-bold" htmlFor="admin-new-password">الباسورد الجديد</label>
+            <input {...FIELDS.adminChangePassword.newPassword}
+              id="admin-new-password" type="password" value={passwordForm.next}
+              onChange={(e) => setPasswordForm({ ...passwordForm, next: e.target.value })}
+              autoComplete="new-password" dir="ltr" className="mt-1 text-left" />
+          </div>
+          <div>
+            <label className="text-sm font-bold" htmlFor="admin-new-confirm-password">تأكيد الجديد</label>
+            <input {...FIELDS.adminChangePassword.confirmPassword}
+              id="admin-new-confirm-password" type="password" value={passwordForm.confirm}
+              onChange={(e) => setPasswordForm({ ...passwordForm, confirm: e.target.value })}
+              autoComplete="new-password" dir="ltr" className="mt-1 text-left" />
+          </div>
+        </div>
+        <button type="submit" className="btn-grad w-full rounded-2xl px-5 py-3 font-black"
+          disabled={changePassword.isPending}>
+          {changePassword.isPending ? "بنغيّر الباسورد…" : "غيّر باسورد الإدارة"}
+        </button>
+      </form>
 
       <SectionTitle><Icon name="lock" size={24} className="text-[var(--accent-strong)]" /> تسجيل الدخول بجوجل</SectionTitle>
       <form className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); saveGoogle.mutate(); }}>
@@ -1239,7 +1496,11 @@ export function Admin() {
                 onClick={() => setStudentPlan.mutate()}>فعّل الباقة</button>
             </div>
           </>
-        ) : <p className="text-sm text-[var(--dim)]">بنجهّز بيانات الذكاء الاصطناعي…</p>}
+        ) : (
+          <p className="text-sm text-[var(--dim)]">
+            {aiPanel.isPending ? "بنجهّز بيانات الذكاء الاصطناعي…" : errMsg(aiPanel.error)}
+          </p>
+        )}
       </div>
 
       <SectionTitle><Icon name="megaphone" size={24} className="text-[var(--accent-strong)]" /> إعلان جديد للطلاب</SectionTitle>
@@ -1326,7 +1587,7 @@ export function Admin() {
         النماذج الاسترشادية الرسمية (١٨٥ نموذجًا و٣٧٣٨ سؤالًا) ثابتة من بيانات طريق النجاح الموثقة،
         وتحديثها بيتم بإصدار جديد للمنصة عشان ما تتلعبش الحلول بالغلط. إدارة المحتوى هنا:
         الإعلانات ودروس المنهج (خصوصًا الترم الثاني عند صدوره) وإحصاءات المنصة الحقيقية،
-        وهي للمالك فقط. كورسات الأكاديمية ومسارات البرمجة محتوى مكتوب داخل المنصة ويتحدث بإصدار جديد.
+        وهي مقفولة بباسورد الإدارة. كورسات الأكاديمية ومسارات البرمجة محتوى مكتوب داخل المنصة ويتحدث بإصدار جديد.
       </p>
     </div>
   );

@@ -1,7 +1,7 @@
 // خدمات النسخة المستقلة على Railway: SQLite وملفات الطلاب على الـ Volume،
 // ذكاء اصطناعي اختياري بمفتاح API، وبحث ويب حقيقي (يوتيوب للفيديوهات، وTavily اختياري للبحث العام).
 import { Database } from "bun:sqlite";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
@@ -152,6 +152,34 @@ export function checkAdminLogin(username: string, password: string): string | nu
   if (!safeEqual(username, expectedUser) || !safeEqual(password, expectedPass)) return null;
   const exp = Date.now() + 7 * 86400000;
   return `${exp}.${hmac(`admin:${exp}`)}`;
+}
+
+/* جلسة لوحة الإدارة بالباسورد (أول مرة صاحب المنصة يعمل الباسورد من
+   اللوحة نفسها): الرمز بيتحفظ في قاعدة البيانات بهاش SHA-256 بس،
+   وجلسة حية منه هي اللي بتدي صلاحية المالك على النسخة المستقلة. */
+export function hasLiveAdminSession(token: string | null | undefined): boolean {
+  if (!token) return false;
+  try {
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const row = sqlite
+      .query<{ expires_at: number }, [string]>(
+        "SELECT expires_at FROM admin_sessions WHERE token_hash = ?",
+      )
+      .get(tokenHash);
+    return Boolean(row && row.expires_at > Date.now());
+  } catch {
+    return false; // جدول الجلسات لسه ما اتعملش (قبل أول هجرة)
+  }
+}
+
+/* كود إعداد لوحة الإدارة: صاحب المنصة بيحطه في متغيرات Railway
+   (ADMIN_SETUP_CODE) قبل أول فتح للوحة، وعمل الباسورد أول مرة
+   مستحيل من غيره — فمفيش زائر يقدر يسبق صاحب المنصة للوحة.
+   بعد ما الباسورد يتعمل يقدر يمسح المتغير. */
+export function verifyAdminSetupCode(code: string | undefined): boolean {
+  const expected = process.env.ADMIN_SETUP_CODE?.trim() ?? "";
+  if (!expected || !code) return false;
+  return safeEqual(code.trim(), expected);
 }
 
 export function isAdminToken(token: string | null): boolean {
@@ -314,7 +342,21 @@ async function searchWeb(query: string): Promise<SearchResults> {
 }
 
 /* ---------- سياق كل طلب ---------- */
-export function createContext(request: Request): Ctx {
+/* أكشنات بوابة الباسورد نفسها: على النسخة المستقلة مفيش مالك مسجل
+   قبل ما الباسورد يتعمل، فأول باسورد يتكتب هو باسورد اللوحة، والحماية
+   هي الباسورد نفسه مع قفل المحاولات الغلط. باقي أكشنات اللوحة
+   محتاجة جلسة إدارة حية. */
+const ADMIN_GATE_ACTIONS = new Set([
+  "adminPasswordStatus",
+  "adminSetupPassword",
+  "adminUnlock",
+]);
+
+export function createContext(
+  request: Request,
+  adminToken?: string,
+  actionName?: string,
+): Ctx {
   return {
     db: (() => db) as Ctx["db"],
     blobs: {
@@ -343,7 +385,13 @@ export function createContext(request: Request): Ctx {
     invalidateQueries() {
       // العميل بيحدّث بياناته بنفسه بعد كل أكشن؛ مفيش كاش مشترك على السيرفر.
     },
-    viewer: { isOwner: isAdminToken(request.headers.get("x-admin-token")) },
+    viewer: {
+      isOwner:
+        (actionName !== undefined && ADMIN_GATE_ACTIONS.has(actionName)) ||
+        hasLiveAdminSession(adminToken) ||
+        hasLiveAdminSession(request.headers.get("x-admin-token")) ||
+        isAdminToken(request.headers.get("x-admin-token")),
+    },
     inference: { complete: completeWithAi },
     tool: { web_search: searchWeb },
   };

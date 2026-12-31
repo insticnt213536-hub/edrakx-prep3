@@ -305,6 +305,24 @@ export const appSettings = sqliteTable("app_settings", {
   value: text("value").notNull().default(""),
 });
 
+/* باسورد لوحة تحكم الإدارة: صف واحد بس (id=1)، والباسورد نفسه مش بيتحفظ —
+   ملح + بصمة PBKDF2 بس، مع عدّاد محاولات غلط وقفل مؤقت بعد تكرارها. */
+export const adminCredentials = sqliteTable("admin_credentials", {
+  id: integer("id").primaryKey(),
+  salt: text("salt").notNull(),
+  passHash: text("pass_hash").notNull(),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: integer("locked_until").notNull().default(0),
+  updatedAt: ts("updated_at"),
+});
+
+/* جلسة إدارة مفتوحة بالباسورد: بيتحفظ هاش الرمز بس، مش الرمز نفسه. */
+export const adminSessions = sqliteTable("admin_sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  expiresAt: integer("expires_at").notNull(),
+  createdAt: ts("created_at"),
+});
+
 
 export const teacherPrefs = sqliteTable("teacher_prefs", {
   studentId: integer("student_id").primaryKey(),

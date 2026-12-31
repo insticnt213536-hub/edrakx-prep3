@@ -40,7 +40,7 @@ const mimeTypes: Record<string, string> = {
 const securityHeaders: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+  "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
   "Content-Security-Policy": [
     "default-src 'self'",
     "base-uri 'self'",
@@ -210,7 +210,14 @@ async function handleAction(request: Request): Promise<Response> {
   }
 
   try {
-    const result = await definition.handler(createContext(request), parsedArgs.data);
+    const adminToken =
+      parsedArgs.data && typeof parsedArgs.data === "object" &&
+        "adminToken" in parsedArgs.data &&
+        typeof (parsedArgs.data as { adminToken?: unknown }).adminToken === "string"
+        ? (parsedArgs.data as { adminToken: string }).adminToken
+        : undefined;
+    const result = await definition.handler(
+      createContext(request, adminToken, actionName), parsedArgs.data);
     const parsedResult = definition.response.safeParse(result);
     if (!parsedResult.success) {
       console.error(`Action ${actionName} returned an invalid response`, parsedResult.error);
@@ -355,6 +362,4 @@ const server = Bun.serve({
 
 console.log(`مَعْرِفَة | MA3REFA شغال على http://0.0.0.0:${server.port}`);
 console.log(`Data directory: ${dataDir}`);
-if (!adminConfigured()) {
-  console.log("تنبيه: ADMIN_USERNAME/ADMIN_PASSWORD مش متظبطين، لوحة الإدارة مقفولة.");
-}
+console.log("لوحة الإدارة بباسورد: أول مرة تفتحها هتعمل الباسورد بنفسك.");

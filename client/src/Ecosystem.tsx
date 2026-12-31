@@ -7,6 +7,7 @@ import { api } from "./api";
 const FIELDS = actionFields<typeof Actions>();
 import { arNum, Empty, ErrorNote, errMsg, SectionTitle, Spinner, SubTabs, useApp, type Route, AvatarImg } from "./lib";
 import { Icon } from "./icons";
+import { Champions, InnovationLab, KnowledgeUniverse, Workspace } from "./Universe";
 
 const CATS = ["برمجة", "علوم", "تصميم", "ريادة أعمال", "لغات", "عام"];
 
@@ -29,6 +30,10 @@ export function EcosystemHome({ section }: { section?: string }) {
         { id: "messages", label: "الرسائل", icon: "mail" },
         { id: "path", label: "مسار التعلم", icon: "target" },
         { id: "creator", label: "صانع الكورسات", icon: "pen" },
+        { id: "universe", label: "عالم المعرفة", icon: "globe" },
+        { id: "lab", label: "مختبر الابتكار", icon: "rocket" },
+        { id: "champions", label: "الأبطال", icon: "trophy" },
+        { id: "workspace", label: "مساحة عملي", icon: "layers" },
       ]} />
       {tab === "hub" && <Hub />}
       {tab === "projects" && <Projects />}
@@ -37,6 +42,10 @@ export function EcosystemHome({ section }: { section?: string }) {
       {tab === "messages" && <Messages />}
       {tab === "path" && <LearningPath />}
       {tab === "creator" && <Creator />}
+      {tab === "universe" && <KnowledgeUniverse />}
+      {tab === "lab" && <InnovationLab />}
+      {tab === "champions" && <Champions />}
+      {tab === "workspace" && <Workspace />}
     </div>
   );
 }
@@ -56,6 +65,10 @@ function Hub() {
     { icon: "globe", title: "MA3REFA Universe — الكون والثقافة", hint: "فلك وتاريخ وحضارات", route: { tab: "academy", course: "universe-astro" } },
     { icon: "users", title: "MA3REFA Community — المجتمع", hint: "أسئلة وإجابات ومشاريع الطلاب", route: { tab: "ecosystem", section: "community" } },
     { icon: "challenge", title: "MA3REFA Challenges — التحديات", hint: "تحدي أصدقاء بعدد ووقت من اختيارك", route: { tab: "challenge" } },
+    { icon: "globe", title: "Knowledge Universe — عالم المعرفة", hint: "خريطة مجالات تفاعلية وماذا لو ومهارات المستقبل", route: { tab: "ecosystem", section: "universe" } },
+    { icon: "rocket", title: "Innovation Lab — مختبر الابتكار", hint: "فكرتك تتحول لمشروع بخطة ومهام حقيقية", route: { tab: "ecosystem", section: "lab" } },
+    { icon: "trophy", title: "Champions — الأبطال", hint: "ترتيب أسبوعي وشهري بالنقاط المكتسبة فعليًا", route: { tab: "ecosystem", section: "champions" } },
+    { icon: "layers", title: "My Workspace — مساحة عملي", hint: "نشاطك ومهامك ومشاريعك في مكان واحد قابل للترتيب", route: { tab: "ecosystem", section: "workspace" } },
   ];
   return (
     <div>

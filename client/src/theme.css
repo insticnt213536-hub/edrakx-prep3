@@ -266,6 +266,59 @@
   --grad-accent: linear-gradient(135deg, #fb923c, #ea580c);
 }
 
+/* ── الوضع النهاري: أبيض يكسر السواد، هوية ٣٠ (كحلي × برتقالي) زي ما هي ── */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #ffffff; --page: #ffffff;
+  --surface: #ffffff; --card: #ffffff; --card-2: #f4f7ff; --surface2: #eef2fe;
+  --modal: #ffffff; --overlay: rgba(10, 26, 71, 0.45);
+  --sidebar: #ffffff; --header-bg: #ffffff; --header-text: #0a1a47;
+  --header-muted: #4a5a7d; --header-border: #e2e8f8; --header-hover: #eef2fe;
+  --search-bg: #f4f7ff; --footer-bg: #eef2fe;
+  --text: #0a1a47; --muted: #4a5a7d; --dim: #4a5a7d; --faint: #64748b;
+  --border: #dbe3f5; --on-navy: #ffffff; --on-accent: #ffffff; --on-primary: #ffffff;
+  --primary: #ea580c; --secondary: #122a6b; --accent: #f97316;
+  --accent-light: #fdba74; --accent-dark: #c2410c; --accent2: #ea580c;
+  --accent-strong: #c2410c; --accent-soft: rgba(249, 115, 22, 0.12);
+  --primary-soft: #eef2fe; --navy: #0a1a47;
+  --code-text: #122a6b; --code-good: #1e7e34; --code-bad: #c92a2a;
+  --purple-dark: #6d28d9; --purple-soft: rgba(139, 92, 246, 0.12);
+  --pink-soft: rgba(242, 112, 138, 0.12); --amber-soft: rgba(249, 115, 22, 0.12);
+  --green-soft: rgba(77, 168, 104, 0.14); --teal-soft: rgba(45, 212, 191, 0.14);
+  --yellow-banner: linear-gradient(120deg, #fff1e6, #ffedd5 55%, #eef2fe);
+  --nav-bg: #ffffff; --nav-text: #3c4a6b; --nav-icon: #3c4a6b;
+  --nav-active-bg: #fff1e6; --nav-active-icon: #f97316; --nav-active-text: #c2410c;
+  --nav-divider: #e6ebf5;
+  --success: #2f9e44; --success-bg: rgba(47, 158, 68, 0.12);
+  --warning: #d97706; --warning-bg: rgba(245, 158, 11, 0.14);
+  --error: #e03131; --error-bg: rgba(224, 49, 49, 0.1);
+  --info: #2b52b8; --info-bg: rgba(91, 127, 224, 0.12);
+  --good: #1e7e34; --bad: #c92a2a; --warn-strong: #b45309; --info-strong: #1b3a8f;
+  --dot: #f97316; --dot-inactive: #c3d2fb;
+  --input-bg: #ffffff; --input-border: #c9d6f2; --input-border-strong: #5b7fe0;
+  --placeholder: #7d8db0; --label: #9a3412; --field-icon: #ea580c;
+  --tooltip-bg: #0a1a47; --tooltip-text: #ffffff; --skeleton: #eef2fe;
+  --scrollbar: #c3d2fb; --scrollbar-hover: #f97316;
+  --ring: rgba(249, 115, 22, 0.5);
+  --glow-orange: rgba(249, 115, 22, 0.25); --glow-navy: rgba(10, 26, 71, 0.18);
+  --shadow-card: 0 2px 10px rgba(10, 26, 71, 0.06), 0 18px 36px -24px rgba(10, 26, 71, 0.25);
+  --shadow-accent: 0 10px 24px -10px rgba(249, 115, 22, 0.55);
+  --subject-1: #ea580c; --subject-2: #d6336c; --subject-3: #2f9e44; --subject-4: #d97706;
+  --grad-card: linear-gradient(145deg, #ffffff, #f7f9ff);
+}
+[data-theme="light"] body {
+  background:
+    radial-gradient(560px 340px at 105% -80px, rgba(249, 115, 22, 0.1), transparent 65%),
+    radial-gradient(480px 320px at -10% 32%, rgba(43, 82, 184, 0.07), transparent 65%),
+    var(--bg);
+  background-attachment: fixed;
+}
+[data-theme="light"] .bottom-bar { box-shadow: 0 18px 40px -18px rgba(10, 26, 71, 0.35); }
+[data-theme="light"] .chip { box-shadow: 0 2px 8px rgba(10, 26, 71, 0.08); }
+[data-theme="light"] thead th { background: var(--navy-800); }
+[data-theme="light"] tbody td { background: #ffffff; }
+[data-theme="light"] tbody tr:nth-child(even) td { background: #f4f7ff; }
+
 html { font-family: var(--font-sans); }
 body {
   background:
@@ -705,3 +758,21 @@ pre { caret-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .book-float, .book-shadow, .book-sparkle { animation: none; }
 }
+
+/* AI Orb — هوية بصرية للذكاء الاصطناعي (حالات: خامل/بيفكر) */
+.ai-orb {
+  position: relative; border-radius: 999px; flex-shrink: 0;
+  background: radial-gradient(circle at 32% 30%, #ffb020, #f97316 45%, #122a6b 100%);
+  box-shadow: 0 0 26px -4px var(--glow-orange), inset 0 0 18px rgba(255,255,255,.35);
+  animation: orb-breathe 3.2s ease-in-out infinite;
+}
+.ai-orb::after {
+  content: ""; position: absolute; inset: -22%; border-radius: 999px;
+  border: 1.5px dashed rgba(251,146,60,.55);
+  animation: orb-spin 14s linear infinite;
+}
+.ai-orb[data-state="processing"] { animation-duration: 1s; }
+.ai-orb[data-state="processing"]::after { animation-duration: 2.4s; }
+@keyframes orb-breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ai-orb, .ai-orb::after { animation: none; } }

@@ -7,7 +7,7 @@ export type Route =
   | { tab: "home" }
   | { tab: "models"; subject?: string; index?: number; mode?: "practice" | "exam" }
   | { tab: "curriculum"; subject?: string; lessonKey?: string; lessonTitle?: string; subjectName?: string }
-  | { tab: "ai"; preset?: string; subject?: string }
+  | { tab: "ai"; preset?: string; subject?: string; mode?: string }
   | { tab: "exams" }
   | { tab: "challenge" }
   | { tab: "academy"; course?: string }
@@ -332,4 +332,10 @@ export function WrittenGrade({ question, modelAnswer, studentAnswer, subject, on
       <ErrorNote message={error} />
     </div>
   );
+}
+
+/** كرة الذكاء الاصطناعي البصرية — حالتها بتتغير مع التفكير. */
+export function AiOrb({ size = 44, state = "idle" }: { size?: number; state?: "idle" | "processing" }) {
+  return <span className="ai-orb" data-state={state} aria-hidden
+    style={{ width: size, height: size }} />;
 }

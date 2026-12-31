@@ -66,6 +66,17 @@ export function App() {
   const [token, setTokenState] = useState<string | null>(() => readStoredToken());
   const [route, setRoute] = useState<Route>({ tab: "home" });
   const [authOpen, setAuthOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [pendingRoute, setPendingRoute] = useState<Route | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = storage.getItem("edrakx-theme");
@@ -161,6 +172,12 @@ export function App() {
               ))}
             </nav>
             <div className="ms-auto flex items-center gap-1.5 sm:gap-2 lg:ms-0">
+              <button type="button" className="bar-chip flex h-9 w-9 shrink-0 items-center justify-center sm:h-10 sm:w-10"
+                aria-label="بحث شامل في المنصة (Ctrl+K)"
+                title="بحث شامل — Ctrl+K"
+                onClick={() => setPaletteOpen(true)}>
+                <Icon name="search" size={20} />
+              </button>
               <MessagesButton />
               <button type="button" className="bar-chip hidden h-9 w-9 shrink-0 items-center justify-center text-lg min-[480px]:flex sm:h-10 sm:w-10"
                 aria-label="إشعاراتي"
@@ -230,6 +247,10 @@ export function App() {
           </div>
         </nav>
 
+        {paletteOpen && boot.data && (
+          <CommandPalette boot={boot.data} onClose={() => setPaletteOpen(false)}
+            onNav={(r) => { setPaletteOpen(false); nav(r); }} />
+        )}
         {authOpen && (
           <AuthModal
             onClose={() => setAuthOpen(false)}
@@ -242,6 +263,113 @@ export function App() {
         )}
       </div>
     </Ctx.Provider>
+  );
+}
+
+/* مركز الأوامر Command Palette: بحث شامل في أقسام المنصة وموادها
+   من مكان واحد، باختصار Ctrl+K وتنقّل بالكيبورد. */
+function CommandPalette({ boot, onClose, onNav }: {
+  boot: Boot; onClose: () => void; onNav: (r: Route) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const [recent, setRecent] = useState<string[]>(() => {
+    try { return JSON.parse(storage.getItem("ma3refa-recent-search") ?? "[]") as string[]; }
+    catch { return []; }
+  });
+  const items: { label: string; hint: string; icon: string; route: Route }[] = [
+    { label: "الرئيسية", hint: "لوحة تحكمك اليومية", icon: "home", route: { tab: "home" } },
+    { label: "النماذج الاسترشادية الرسمية", hint: "حل النماذج بتصحيح فوري", icon: "models", route: { tab: "models" } },
+    { label: "المنهج والدروس", hint: "دروس ثالثة إعدادي بالترم", icon: "curriculum", route: { tab: "curriculum" } },
+    { label: "Ma3refa AI — المدرس الذكي", hint: "شرح وحل مسائل وصوت", icon: "ai", route: { tab: "ai" } },
+    { label: "مركز الامتحانات", hint: "امتحانات مولدة ومحاكاة", icon: "exams", route: { tab: "exams" } },
+    { label: "الأكاديمية والكورسات", hint: "كورسات بشهادات إتمام", icon: "academy", route: { tab: "academy" } },
+    { label: "البرمجة وتجربة الأكواد", hint: "مسارات لغات ومحرر أكواد", icon: "code", route: { tab: "code" } },
+    { label: "تحدي صديق", hint: "منافسة بعدد ووقت من اختيارك", icon: "challenge", route: { tab: "challenge" } },
+    { label: "عالم المعرفة", hint: "خريطة مجالات وماذا لو ومهارات المستقبل", icon: "globe", route: { tab: "ecosystem", section: "universe" } },
+    { label: "مختبر الابتكار", hint: "فكرتك تتحول لمشروع ومهام", icon: "rocket", route: { tab: "ecosystem", section: "lab" } },
+    { label: "الأبطال Champions", hint: "ترتيب أسبوعي وشهري", icon: "trophy", route: { tab: "ecosystem", section: "champions" } },
+    { label: "مساحة عملي", hint: "نشاطك ومهامك ومشاريعك", icon: "layers", route: { tab: "ecosystem", section: "workspace" } },
+    { label: "المجتمع", hint: "أسئلة ومشاريع الطلاب", icon: "users", route: { tab: "ecosystem", section: "community" } },
+    { label: "المخطط والمهام", hint: "مهام مذاكرتك بالأيام", icon: "planner", route: { tab: "planner" } },
+    { label: "وضع التركيز", hint: "مؤقت تركيز ونقاط", icon: "focus", route: { tab: "focus" } },
+    { label: "كتب التقييمات", hint: "حل وتقييم AI لإجابتك", icon: "book", route: { tab: "more", section: "assessments" } },
+    { label: "المكتبة الذكية", hint: "ملفاتك وملاحظاتك", icon: "library", route: { tab: "more", section: "library" } },
+    { label: "دفتر الأخطاء", hint: "غلطاتك للمراجعة", icon: "mistakes", route: { tab: "more", section: "mistakes" } },
+    { label: "بطاقات المراجعة", hint: "تكرار متباعد", icon: "flashcards", route: { tab: "more", section: "flashcards" } },
+    { label: "ملفي وجواز المعرفة", hint: "Maarefa ID ومهاراتك وشهاداتك", icon: "user", route: { tab: "more", section: "profile" } },
+    { label: "مركز الإشعارات", hint: "تنبيهاتك مصنفة", icon: "bell", route: { tab: "more", section: "notifications" } },
+    { label: "الإعدادات", hint: "الترم واللغة والمظهر", icon: "settings", route: { tab: "more", section: "settings" } },
+    ...boot.subjects.map((sub) => ({
+      label: `نماذج ${sub.name}`, hint: `${sub.models} نموذج رسمي`,
+      icon: "models", route: { tab: "models", subject: sub.id } as Route,
+    })),
+  ];
+  const q = query.trim();
+  const shown = q
+    ? items.filter((i) => i.label.includes(q) || i.hint.includes(q))
+    : items;
+  const choose = (item: (typeof items)[number]) => {
+    if (q) {
+      const next = [q, ...recent.filter((r) => r !== q)].slice(0, 6);
+      setRecent(next);
+      storage.setItem("ma3refa-recent-search", JSON.stringify(next));
+    }
+    onNav(item.route);
+  };
+  return (
+    <div className="modal-overlay fixed inset-0 z-40 flex items-start justify-center p-3 pt-[8vh]"
+      role="dialog" aria-modal="true" aria-label="مركز الأوامر والبحث الشامل"
+      onClick={onClose}>
+      <div className="modal-panel w-full max-w-xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2 border-b border-[var(--border)] p-3">
+          <Icon name="search" size={22} className="shrink-0 text-[var(--accent-strong)]" />
+          <input autoFocus value={query} aria-label="دوّر في المنصة كلها"
+            placeholder="دوّر في المنصة كلها… (أسهم للتنقل، Enter للفتح، Esc للإغلاق)"
+            className="!border-0 !bg-transparent !p-1 !shadow-none"
+            onChange={(e) => { setQuery(e.target.value); setCursor(0); }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") onClose();
+              else if (e.key === "ArrowDown") { e.preventDefault(); setCursor((c) => Math.min(c + 1, shown.length - 1)); }
+              else if (e.key === "ArrowUp") { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
+              else if (e.key === "Enter" && shown[cursor]) choose(shown[cursor]);
+            }} />
+          <button type="button" className="chip shrink-0 rounded-full px-3 py-1.5 text-sm font-black"
+            aria-label="إغلاق البحث" onClick={onClose}>إغلاق</button>
+        </div>
+        {!q && recent.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
+            <span className="text-xs font-black text-[var(--dim)]">بحثت قبل كده:</span>
+            {recent.map((r) => (
+              <button key={r} type="button" className="chip rounded-full px-2.5 py-1 text-xs font-bold"
+                onClick={() => setQuery(r)}>{r}</button>
+            ))}
+          </div>
+        )}
+        <div className="max-h-[55vh] overflow-y-auto p-2" role="listbox" aria-label="نتائج البحث">
+          {shown.length === 0 ? (
+            <p className="p-4 text-center text-sm font-bold text-[var(--dim)]">
+              مفيش قسم بالاسم ده — جرّب كلمة تانية أو اسأل Ma3refa AI.
+            </p>
+          ) : shown.map((item, i) => (
+            <button key={item.label} type="button" role="option" aria-selected={i === cursor}
+              className={`flex w-full items-center gap-3 rounded-2xl p-3 text-start ${
+                i === cursor ? "bg-[var(--accent-soft)]" : ""}`}
+              onMouseEnter={() => setCursor(i)}
+              onClick={() => choose(item)}>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
+                <Icon name={item.icon} size={20} />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-black">{item.label}</span>
+                <span className="block truncate text-xs font-bold text-[var(--dim)]">{item.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -259,7 +387,7 @@ function Page({ boot, route, onSettings }: { boot: Boot; route: Route; onSetting
           lessonTitle={route.lessonTitle ?? ""} subjectName={route.subjectName ?? ""} />;
       if (route.subject) return <SubjectCurriculum subjectId={route.subject} />;
       return <CurriculumHome />;
-    case "ai": return <AiHome boot={boot} preset={route.preset} subject={route.subject} />;
+    case "ai": return <AiHome boot={boot} preset={route.preset} subject={route.subject} initialMode={route.mode} />;
     case "exams": return <ExamsHome boot={boot} />;
     case "challenge": return <ChallengeHome boot={boot} />;
     case "planner": return <Planner boot={boot} />;
@@ -338,7 +466,7 @@ function MoreMenu({ boot, section, onSettings }: { boot: Boot; section?: string;
     ["notifications", "bell", "إشعاراتي", "مهام وبطاقات وامتحانات قادمة"],
     ["settings", "settings", "الإعدادات", "الخط واللغة والإشعارات والخصوصية"],
   ];
-  if (boot.isOwner) items.push(["admin", "admin", "لوحة تحكم الإدارة", "إعلانات ودروس وإحصاءات المنصة"]);
+  if (boot.isOwner) items.push(["admin", "admin", "لوحة تحكم الإدارة", "مقفولة بباسورد — إعلانات ودروس وإحصاءات المنصة"]);
   return (
     <div>
       <h1 className="text-2xl font-black">المزيد</h1>
@@ -615,6 +743,28 @@ function Home({ boot }: { boot: Boot }) {
       <div className="mt-6 grid gap-3 md:grid-cols-[1.25fr_1fr]">
         <HomeLeaderboard boot={boot} compact />
         <ExamCountdown schedule={boot.examSchedule} />
+      </div>
+
+      {/* منظومة مَعْرِفَة العالمية: عالم المعرفة والابتكار والأبطال ومساحة العمل */}
+      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {([
+          { icon: "globe", title: "عالم المعرفة", hint: "خريطة مجالات وماذا لو", route: { tab: "ecosystem", section: "universe" } as Route },
+          { icon: "rocket", title: "مختبر الابتكار", hint: "فكرتك تبقى مشروع ومهام", route: { tab: "ecosystem", section: "lab" } as Route },
+          { icon: "trophy", title: "الأبطال", hint: "ترتيب الأسبوع والشهر", route: { tab: "ecosystem", section: "champions" } as Route },
+          { icon: "layers", title: "مساحة عملي", hint: "نشاطك ومهامك ومشاريعك", route: { tab: "ecosystem", section: "workspace" } as Route },
+        ]).map((c) => (
+          <button key={c.title} type="button" aria-label={`افتح ${c.title}`}
+            onClick={() => nav(c.route)}
+            className="card flex items-center gap-3 !rounded-[1.5rem] p-3.5 text-start transition hover:-translate-y-0.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
+              <Icon name={c.icon} size={23} />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-black">{c.title}</span>
+              <span className="block truncate text-xs font-bold text-[var(--dim)]">{c.hint}</span>
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* كارتا سلسلة المذاكرة وشهادة الإتمام */}

@@ -1,5 +1,6 @@
 import { defineAction, z, type ActionsModule, type Ctx } from "./sdk";
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { verifyAdminSetupCode } from "./runtime";
+import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
 import * as schema from "./schema";
 import { CURRICULUM, EXAM_SCHEDULE, FORMULAS } from "./curriculum";
 import { ACADEMY_REGISTRY } from "./academy-registry";
@@ -113,6 +114,102 @@ async function touchStreak(ctx: Ctx, student: Student): Promise<Student> {
     .set({ streak, lastActiveDate: today })
     .where(eq(schema.students.id, student.id));
   return { ...student, streak, lastActiveDate: today };
+}
+
+/* ---------- باسورد لوحة تحكم الإدارة ----------
+   اللوحة للمالك بس أصلًا، وفوق كده مقفولة بباسورد بيختاره صاحب المنصة
+   أول مرة. الباسورد مش بيتحفظ: ملح عشوائي + بصمة PBKDF2 على السيرفر،
+   والدخول الصح بيفتح جلسة إدارة قصيرة (ساعتين) رمزها بيتحفظ بهاش بس.
+   كل أكشنات اللوحة بتتحقق على السيرفر من المالك + جلسة الإدارة معًا،
+   فإخفاء الزرار في الواجهة مش هو الحماية. خمس محاولات غلط تقفل
+   الدخول ربع ساعة. */
+const ADMIN_SESSION_MS = 2 * 60 * 60 * 1000;
+const ADMIN_MAX_FAILED = 5;
+const ADMIN_LOCK_MS = 15 * 60 * 1000;
+
+function requireOwner(ctx: Ctx) {
+  if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+}
+
+async function hashAdminPassword(password: string, saltHex: string): Promise<string> {
+  const salt = Uint8Array.from(
+    (saltHex.match(/.{2}/g) ?? []).map((h) => parseInt(h, 16)));
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 210_000 }, key, 256);
+  return [...new Uint8Array(bits)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function sameSecret(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function adminCredential(ctx: Ctx) {
+  const [row] = await ctx.db<typeof schema>().select()
+    .from(schema.adminCredentials).where(eq(schema.adminCredentials.id, 1));
+  return row ?? null;
+}
+
+async function createAdminSession(ctx: Ctx): Promise<{ adminToken: string; expiresAt: number }> {
+  const db = ctx.db<typeof schema>();
+  await db.delete(schema.adminSessions)
+    .where(lt(schema.adminSessions.expiresAt, Date.now()));
+  const adminToken = rand(32);
+  const expiresAt = Date.now() + ADMIN_SESSION_MS;
+  await db.insert(schema.adminSessions).values({
+    tokenHash: await sha(adminToken), expiresAt,
+  });
+  return { adminToken, expiresAt };
+}
+
+/* التحقق من الباسورد مع عدّ المحاولات الغلط والقفل المؤقت */
+async function verifyAdminPassword(ctx: Ctx, password: string) {
+  const cred = await adminCredential(ctx);
+  if (!cred) throw new Error("لسه ما عملتش باسورد للوحة الإدارة.");
+  const now = Date.now();
+  if (cred.lockedUntil > now) {
+    const minutes = Math.max(1, Math.ceil((cred.lockedUntil - now) / 60000));
+    throw new Error(`محاولات غلط كتير، لوحة الإدارة مقفولة مؤقتًا. جرّب بعد ${minutes} دقيقة.`);
+  }
+  const db = ctx.db<typeof schema>();
+  const ok = sameSecret(await hashAdminPassword(password, cred.salt), cred.passHash);
+  if (!ok) {
+    const failed = cred.failedAttempts + 1;
+    if (failed >= ADMIN_MAX_FAILED) {
+      await db.update(schema.adminCredentials)
+        .set({ failedAttempts: 0, lockedUntil: now + ADMIN_LOCK_MS, updatedAt: new Date() })
+        .where(eq(schema.adminCredentials.id, 1));
+      throw new Error("الباسورد غلط، ودي كانت آخر محاولة: لوحة الإدارة اتقفلت ربع ساعة.");
+    }
+    await db.update(schema.adminCredentials)
+      .set({ failedAttempts: failed, updatedAt: new Date() })
+      .where(eq(schema.adminCredentials.id, 1));
+    throw new Error("باسورد الإدارة غلط.");
+  }
+  if (cred.failedAttempts > 0 || cred.lockedUntil > 0)
+    await db.update(schema.adminCredentials)
+      .set({ failedAttempts: 0, lockedUntil: 0, updatedAt: new Date() })
+      .where(eq(schema.adminCredentials.id, 1));
+  return cred;
+}
+
+/* بوابة كل أكشنات اللوحة: مالك + جلسة إدارة مفتوحة بالباسورد */
+async function requireAdmin(ctx: Ctx, adminToken: string | undefined) {
+  requireOwner(ctx);
+  if (!adminToken) throw new Error("اكتب باسورد الإدارة الأول عشان تفتح اللوحة.");
+  const db = ctx.db<typeof schema>();
+  const tokenHash = await sha(adminToken);
+  const [sess] = await db.select().from(schema.adminSessions)
+    .where(eq(schema.adminSessions.tokenHash, tokenHash));
+  if (!sess || sess.expiresAt < Date.now()) {
+    if (sess) await db.delete(schema.adminSessions)
+      .where(eq(schema.adminSessions.tokenHash, tokenHash));
+    throw new Error("انتهت جلسة الإدارة، اكتب الباسورد تاني.");
+  }
 }
 
 /* ---------- أمان النقاط ----------
@@ -394,6 +491,7 @@ async function checkAiLimit(ctx: Ctx, studentId: number) {
 }
 
 const tokenArg = z.string().max(200).optional();
+const adminTokenArg = z.string().min(20).max(200).optional();
 const studentSchema = z.object({
   id: z.number(), username: z.string(), displayName: z.string(), avatar: z.string(),
   email: z.string(), picture: z.string(),
@@ -793,12 +891,104 @@ export const Actions = {
   }),
 
 
+  /* ---------- باسورد لوحة تحكم الإدارة ---------- */
+  adminPasswordStatus: defineAction({
+    description: "هل باسورد لوحة تحكم الإدارة اتعمل قبل كده ولا لسه أول مرة (المالك فقط).",
+    request: z.object({}),
+    response: z.object({ configured: z.boolean(), lockedUntil: z.number() }),
+    async handler(ctx) {
+      requireOwner(ctx);
+      const cred = await adminCredential(ctx);
+      return {
+        configured: cred !== null,
+        lockedUntil: cred && cred.lockedUntil > Date.now() ? cred.lockedUntil : 0,
+      };
+    },
+  }),
+
+  adminSetupPassword: defineAction({
+    description: "إنشاء باسورد لوحة تحكم الإدارة أول مرة وفتح اللوحة (المالك فقط).",
+    request: z.object({
+      password: z.string().min(8).max(100),
+      confirmPassword: z.string().min(8).max(100),
+      setupCode: z.string().max(200).optional(),
+    }),
+    response: z.object({ adminToken: z.string(), expiresAt: z.number() }),
+    async handler(ctx, args) {
+      requireOwner(ctx);
+      if (!verifyAdminSetupCode(args.setupCode))
+        throw new Error("كود إعداد الإدارة غلط أو مش متظبط. صاحب المنصة بيحط ADMIN_SETUP_CODE في متغيرات Railway الأول.");
+      if (args.password !== args.confirmPassword)
+        throw new Error("الباسورد وتأكيده مش زي بعض.");
+      if (await adminCredential(ctx))
+        throw new Error("باسورد الإدارة معمول قبل كده، اكتبه عشان تفتح اللوحة.");
+      const salt = rand(16);
+      const inserted = await ctx.db<typeof schema>().insert(schema.adminCredentials)
+        .values({ id: 1, salt, passHash: await hashAdminPassword(args.password, salt) })
+        .onConflictDoNothing()
+        .returning({ id: schema.adminCredentials.id });
+      if (!inserted.length)
+        throw new Error("باسورد الإدارة معمول قبل كده، اكتبه عشان تفتح اللوحة.");
+      return createAdminSession(ctx);
+    },
+  }),
+
+  adminUnlock: defineAction({
+    description: "فتح لوحة تحكم الإدارة بكتابة الباسورد (المالك فقط، والمحاولات الغلط بتتقفل مؤقتًا).",
+    request: z.object({ password: z.string().min(1).max(100) }),
+    response: z.object({ adminToken: z.string(), expiresAt: z.number() }),
+    async handler(ctx, args) {
+      requireOwner(ctx);
+      await verifyAdminPassword(ctx, args.password);
+      return createAdminSession(ctx);
+    },
+  }),
+
+  adminLock: defineAction({
+    description: "قفل لوحة تحكم الإدارة وإنهاء جلسة الإدارة الحالية (المالك فقط).",
+    request: z.object({ adminToken: adminTokenArg }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      requireOwner(ctx);
+      if (args.adminToken)
+        await ctx.db<typeof schema>().delete(schema.adminSessions)
+          .where(eq(schema.adminSessions.tokenHash, await sha(args.adminToken)));
+      return { ok: true };
+    },
+  }),
+
+  adminChangePassword: defineAction({
+    description: "تغيير باسورد لوحة تحكم الإدارة بالباسورد الحالي، وقفل كل الجلسات التانية (المالك فقط).",
+    request: z.object({
+      adminToken: adminTokenArg,
+      currentPassword: z.string().min(1).max(100),
+      newPassword: z.string().min(8).max(100),
+      confirmPassword: z.string().min(8).max(100),
+    }),
+    response: z.object({ adminToken: z.string(), expiresAt: z.number() }),
+    async handler(ctx, args) {
+      await requireAdmin(ctx, args.adminToken);
+      if (args.newPassword !== args.confirmPassword)
+        throw new Error("الباسورد الجديد وتأكيده مش زي بعض.");
+      await verifyAdminPassword(ctx, args.currentPassword);
+      const salt = rand(16);
+      const db = ctx.db<typeof schema>();
+      await db.update(schema.adminCredentials).set({
+        salt,
+        passHash: await hashAdminPassword(args.newPassword, salt),
+        failedAttempts: 0, lockedUntil: 0, updatedAt: new Date(),
+      }).where(eq(schema.adminCredentials.id, 1));
+      await db.delete(schema.adminSessions);
+      return createAdminSession(ctx);
+    },
+  }),
+
   adminSetGoogleClientId: defineAction({
-    description: "حفظ Google Client ID من لوحة تحكم الإدارة لتفعيل تسجيل الدخول بجوجل (الإدارة فقط).",
-    request: z.object({ clientId: z.string().trim().max(200) }),
+    description: "حفظ Google Client ID من لوحة تحكم الإدارة لتفعيل تسجيل الدخول بجوجل (المالك وباسورد الإدارة).",
+    request: z.object({ adminToken: adminTokenArg, clientId: z.string().trim().max(200) }),
     response: z.object({ clientId: z.string() }),
     async handler(ctx, args) {
-      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+      await requireAdmin(ctx, args.adminToken);
       if (args.clientId && !/^[\w-]+\.apps\.googleusercontent\.com$/.test(args.clientId))
         throw new Error("الـ Client ID شكله مش مظبوط، لازم ينتهي بـ .apps.googleusercontent.com");
       const db = ctx.db<typeof schema>();
@@ -1568,9 +1758,10 @@ export const Actions = {
     description: "Ma3refa AI: مدرس يشرح، حلّال مسائل خطوة بخطوة (نص أو صورة)، شرح مبسط، أو مراجعة — بالعربية المصرية أو الفصحى.",
     request: z.object({
       token: tokenArg,
-      mode: z.enum(["teacher", "solver", "explain", "revision", "teachback", "solve", "ask", "quiz", "analyze", "summarize", "coding", "programmer", "research", "translator", "planner", "projects"]),
+      mode: z.enum(["teacher", "solver", "explain", "revision", "teachback", "solve", "ask", "quiz", "analyze", "summarize", "coding", "programmer", "research", "translator", "planner", "projects", "career", "creative", "writing", "whatif", "multiagent", "reverse"]),
       message: z.string().trim().min(1).max(4000),
       subject: z.string().max(80).default(""),
+      level: z.enum(["simple", "beginner", "intermediate", "advanced", "pro"]).default("intermediate"),
       style: z.enum(["masri", "fusha"]).default("masri"),
       term: z.number().int().min(1).max(2).default(1),
       image: z.object({ dataBase64: z.string().max(8_000_000), mimeType: z.string().max(50) }).optional(),
@@ -1596,6 +1787,19 @@ export const Actions = {
         planner: "أنت مخطط تعلم: اعمل خطة مذاكرة أو تعلم عملية بالأيام والمهام الصغيرة القابلة للتنفيذ، حسب الوقت المتاح اللي يذكره الطالب، من غير وعود غير واقعية.",
         projects: "أنت مساعد مشروعات: ساعد الطالب يخطط مشروعه خطوة بخطوة: الفكرة، الأدوات، تقسيم المهام، وأول خطوة عملية يعملها النهاردة، وراجع أي كود أو وصف يبعته.",
         coding: "أنت مدرس برمجة للمبتدئين: اشرح الكود سطرًا بسطر، اكتشف الأخطاء واشرح رسائل الخطأ، اقترح تحسينًا واحدًا، وادّي تمرينًا صغيرًا في الآخر. الكود نفسه بالإنجليزية والشرح بالعربية.",
+        career: "أنت مساعد مهني: ساعد الطالب يكتشف المسارات المهنية المناسبة لميوله ومواده القوية، واشرح كل مسار: بيعمل إيه، المهارات المطلوبة، وإيه يبدأ يتعلمه دلوقتي في سنه، من غير وعود بمرتبات أو وظائف مضمونة.",
+        creative: "أنت مساعد إبداعي: حوّل فكرة الطالب لمحتوى أو مشروع أو تصميم عملي: ادّيه 3 اتجاهات مختلفة، واختار معاه واحدًا واعمله خطة تنفيذ بخطوات وأدوات مجانية، ومثال جاهز يبدأ منه.",
+        writing: "أنت مساعد كتابة: اكتب أو حسّن المقالات والتقارير والموضوعات اللي يطلبها الطالب ببنية واضحة (مقدمة وعرض وخاتمة)، وعلّمه ليه كل فقرة مكتوبة كده عشان يتعلم يكتب بنفسه، وما تكتبش واجبه كاملًا من غير شرح.",
+        whatif: "أنت مستكشف (ماذا لو): جاوب على السؤال الافتراضي العلمي أو التقني بجدية: إيه اللي هيحصل خطوة بخطوة، إيه المؤكد علميًا وإيه التخمين، واربطه بمنهج الطالب لو ينفع، من غير تقديم التخمين كحقيقة.",
+        multiagent: "أنت فريق وكلاء متخصصين بيشتغلوا معًا: قسّم الرد لأقسام معنونة بأسماء الوكلاء (المدرس، الباحث، المخطط، المراجع) كل واحد يعمل دوره في المهمة، وفي الآخر قسم (الخلاصة والخطوة الجاية) يجمع النتيجة في خطة واحدة قابلة للتنفيذ.",
+        reverse: "أنت نظام تعلم عكسي: الطالب هيقولك مشروع أو هدف عملي عايز يعمله، وإنت تستخرج له المهارات والمعلومات اللازمة بالترتيب العكسي: ابدأ من النتيجة النهائية وارجع لورا لحد أول مهارة يتعلمها، وادّيه ترتيب تعلم ومدة تقريبية ومصدر تدريب لكل مهارة جوه المنصة لو موجود (أكاديمية البرمجة، النماذج، المنهج).",
+      };
+      const levelGuide: Record<string, string> = {
+        simple: "مستوى الشرح: مبسط جدًا، كلمات سهلة وتشبيهات من الحياة اليومية ومن غير مصطلحات.",
+        beginner: "مستوى الشرح: مبتدئ، عرّف كل مصطلح جديد أول ما يظهر وادّي مثالًا محلولًا لكل فكرة.",
+        intermediate: "مستوى الشرح: متوسط، افترض الأساسيات معروفة وركّز على التطبيق والربط بين الأفكار.",
+        advanced: "مستوى الشرح: متقدم، ادخل في التفاصيل والحالات الخاصة وطرق الحل البديلة.",
+        pro: "مستوى الشرح: احترافي، عمق كامل بمصطلحات دقيقة ومناقشة للبدائل والمفاضلات.",
       };
       const prefs = await teacherPrefsOf(ctx, student.id);
       const system = [
@@ -1607,6 +1811,7 @@ export const Actions = {
         "تابع تقدم الطالب من سياق المحادثة: حدّد نقاط ضعفه، ورشّح له درسًا أو تدريبًا مناسبًا، وكيّف الشرح حسب فهمه. ردودك مناسبة لسن طالب إعدادي، ومن غير محتوى ضار، ولو مش متأكد قول كده من غير اختراع مصادر.",
         args.style === "masri" ? "اتكلم بالعربية المصرية البسيطة." : "تحدث بالعربية الفصحى المبسطة.",
         modeGuide[args.mode] ?? "",
+        levelGuide[args.level] ?? "",
         args.subject ? `المادة: ${args.subject}.` : "",
         args.term === 2
           ? "الطالب اختار الترم الثاني. كتب ودروس الترم الثاني الرسمية لم تُؤكَّد بعد على مكتبة الوزارة حتى 31 ديسمبر 2026، فاشرح المفاهيم العامة من غير ما تدّعي إنها منهج ترم ثانٍ مؤكد أو تذكر أرقام صفحات."
@@ -2577,10 +2782,10 @@ export const Actions = {
     },
   }),
 
-  /* ---------- الإدارة (المالك فقط) ---------- */
+  /* ---------- الإدارة (المالك + باسورد اللوحة) ---------- */
   adminStats: defineAction({
-    description: "إحصاءات المنصة الحقيقية للمالك: طلاب ومحاولات وملفات وإعلانات ودروس مضافة.",
-    request: z.object({}),
+    description: "إحصاءات المنصة الحقيقية للمالك: طلاب ومحاولات وملفات وإعلانات ودروس مضافة (بباسورد الإدارة).",
+    request: z.object({ adminToken: adminTokenArg }),
     response: z.object({
       students: z.number(), attempts: z.number(), files: z.number(),
       challenges: z.number(), focusMinutes: z.number(),
@@ -2590,8 +2795,8 @@ export const Actions = {
         id: z.number(), subject: z.string(), term: z.number(), unit: z.string(), title: z.string(),
       })),
     }),
-    async handler(ctx) {
-      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+    async handler(ctx, args) {
+      await requireAdmin(ctx, args.adminToken);
       const db = ctx.db<typeof schema>();
       const [students, attempts, files, announcements, custom, challenges, focus, academy, certs] = await Promise.all([
         db.select().from(schema.students), db.select().from(schema.attempts),
@@ -2615,14 +2820,15 @@ export const Actions = {
   }),
 
   adminAnnouncement: defineAction({
-    description: "نشر أو حذف إعلان للطلاب (المالك فقط).",
+    description: "نشر أو حذف إعلان للطلاب (المالك وباسورد الإدارة).",
     request: z.object({
+      adminToken: adminTokenArg,
       action: z.enum(["add", "delete"]), id: z.number().int().optional(),
       title: z.string().trim().max(160).default(""), body: z.string().max(2000).default(""),
     }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
-      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+      await requireAdmin(ctx, args.adminToken);
       const db = ctx.db<typeof schema>();
       if (args.action === "add") {
         if (!args.title) throw new Error("اكتب عنوان الإعلان.");
@@ -2636,8 +2842,9 @@ export const Actions = {
   }),
 
   adminCustomLesson: defineAction({
-    description: "إضافة أو حذف درس في المنهج، مثل دروس الترم الثاني عند صدورها (المالك فقط).",
+    description: "إضافة أو حذف درس في المنهج، مثل دروس الترم الثاني عند صدورها (المالك وباسورد الإدارة).",
     request: z.object({
+      adminToken: adminTokenArg,
       action: z.enum(["add", "delete"]), id: z.number().int().optional(),
       subject: z.string().max(40).default(""), term: z.number().int().min(1).max(2).default(2),
       unit: z.string().max(160).default(""), title: z.string().trim().max(200).default(""),
@@ -2645,7 +2852,7 @@ export const Actions = {
     }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
-      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+      await requireAdmin(ctx, args.adminToken);
       const db = ctx.db<typeof schema>();
       if (args.action === "add") {
         if (!args.title || !args.subject) throw new Error("اكتب المادة وعنوان الدرس.");
@@ -3453,14 +3660,14 @@ export const Actions = {
   }),
 
   adminAiPanel: defineAction({
-    description: "لوحة إدارة الذكاء الاصطناعي: حدود باقات FREE وPLUS وEXTRA وPRO، واستخدام اليوم، وعدد الطلاب في كل باقة (للإدارة بس).",
-    request: z.object({}),
+    description: "لوحة إدارة الذكاء الاصطناعي: حدود باقات FREE وPLUS وEXTRA وPRO، واستخدام اليوم، وعدد الطلاب في كل باقة (بباسورد الإدارة).",
+    request: z.object({ adminToken: adminTokenArg }),
     response: z.object({
       limits: z.array(z.object({ plan: z.string(), dailyLimit: z.number(), students: z.number() })),
       usageToday: z.number(), messagesTotal: z.number(), coursesTotal: z.number(),
     }),
-    async handler(ctx) {
-      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+    async handler(ctx, args) {
+      await requireAdmin(ctx, args.adminToken);
       const db = ctx.db<typeof schema>();
       const students = await db.select({ plan: schema.students.plan }).from(schema.students);
       const limits = [];
@@ -3486,14 +3693,15 @@ export const Actions = {
   }),
 
   adminSetPlanLimit: defineAction({
-    description: "ضبط حد استخدام الذكاء الاصطناعي اليومي لباقة من لوحة التحكم (للإدارة بس).",
+    description: "ضبط حد استخدام الذكاء الاصطناعي اليومي لباقة من لوحة التحكم (بباسورد الإدارة).",
     request: z.object({
+      adminToken: adminTokenArg,
       plan: z.enum(["FREE", "PLUS", "EXTRA", "PRO"]),
       dailyLimit: z.number().int().min(1).max(5000),
     }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
-      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+      await requireAdmin(ctx, args.adminToken);
       const db = ctx.db<typeof schema>();
       const key = `ai_limit_${args.plan}`;
       const [row] = await db.select().from(schema.appSettings)
@@ -3507,14 +3715,15 @@ export const Actions = {
   }),
 
   adminSetStudentPlan: defineAction({
-    description: "نقل طالب لباقة FREE أو PLUS أو EXTRA أو PRO من لوحة التحكم (للإدارة بس، من غير دفع وهمي).",
+    description: "نقل طالب لباقة FREE أو PLUS أو EXTRA أو PRO من لوحة التحكم (بباسورد الإدارة، من غير دفع وهمي).",
     request: z.object({
+      adminToken: adminTokenArg,
       username: z.string().trim().min(1).max(60),
       plan: z.enum(["FREE", "PLUS", "EXTRA", "PRO"]),
     }),
     response: z.object({ ok: z.boolean() }),
     async handler(ctx, args) {
-      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+      await requireAdmin(ctx, args.adminToken);
       const db = ctx.db<typeof schema>();
       const [st] = await db.select().from(schema.students)
         .where(eq(schema.students.username, args.username.toLowerCase()));
@@ -3548,6 +3757,194 @@ export const Actions = {
             verdict: z.enum(["correct", "partial", "wrong"]), explanation: z.string(),
           }), timeout_secs: 120 });
       return { ...result, remaining };
+    },
+  }),
+
+  /* ---------- المنظومة العالمية: Champions + جواز المعرفة + مختبر الابتكار + مساحة العمل ---------- */
+  getChampions: defineAction({
+    description: "قسم Champions: ترتيب الطلاب بالنقاط المكتسبة فعليًا آخر 7 أيام وآخر 30 يومًا من دفتر النقاط، مع ترتيب الطالب الحالي.",
+    request: z.object({ token: tokenArg }),
+    response: z.object({
+      weekly: z.array(z.object({ rank: z.number(), displayName: z.string(), avatar: z.string(), picture: z.string(), xp: z.number(), isMe: z.boolean() })),
+      monthly: z.array(z.object({ rank: z.number(), displayName: z.string(), avatar: z.string(), picture: z.string(), xp: z.number(), isMe: z.boolean() })),
+      myWeeklyXp: z.number(), myMonthlyXp: z.number(), optedIn: z.boolean(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      let me: Student | null = null;
+      if (args.token) { try { me = await authStudent(ctx, args.token); } catch { me = null; } }
+      const now = Date.now();
+      const board = async (days: number) => {
+        const since = new Date(now - days * 86400000);
+        const rows = await db.select().from(schema.xpLedger)
+          .where(gte(schema.xpLedger.createdAt, since));
+        const sums = new Map<number, number>();
+        for (const r of rows) sums.set(r.studentId, (sums.get(r.studentId) ?? 0) + r.points);
+        const ids = [...sums.entries()].filter(([, v]) => v > 0)
+          .sort((a, b) => b[1] - a[1]).slice(0, 20);
+        const out = [];
+        for (const [i, [sid, xp]] of ids.entries()) {
+          const [s] = await db.select().from(schema.students).where(eq(schema.students.id, sid));
+          if (!s || s.leaderboardOptIn !== 1) continue;
+          out.push({ rank: out.length + 1, displayName: s.displayName, avatar: s.avatar,
+            picture: await pictureOf(ctx, s), xp, isMe: me?.id === s.id });
+          void i;
+        }
+        return { rows: out, mine: me ? Math.max(0, sums.get(me.id) ?? 0) : 0 };
+      };
+      const w = await board(7);
+      const m = await board(30);
+      return { weekly: w.rows, monthly: m.rows, myWeeklyXp: w.mine, myMonthlyXp: m.mine,
+        optedIn: me?.leaderboardOptIn === 1 };
+    },
+  }),
+
+  getPassport: defineAction({
+    description: "جواز المعرفة Knowledge Passport: Maarefa ID ومهارات الطالب من دروس الأكاديمية وشهاداته وإحصائيات تعلمه الحقيقية.",
+    request: z.object({ token: tokenArg }),
+    response: z.object({
+      maarefaId: z.string(), displayName: z.string(), username: z.string(),
+      xp: z.number(), level: z.number(), streak: z.number(), joinedAt: z.string(),
+      skills: z.array(z.object({ courseKey: z.string(), title: z.string(), done: z.number(), total: z.number(), pct: z.number() })),
+      certificates: z.array(z.object({ courseTitle: z.string(), code: z.string(), createdAt: z.string() })),
+      stats: z.object({ attempts: z.number(), modelsSolved: z.number(), lessonsDone: z.number(), projects: z.number(), focusMinutes: z.number() }),
+    }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const progress = await db.select().from(schema.academyProgress)
+        .where(eq(schema.academyProgress.studentId, student.id));
+      const byCourse = new Map<string, number>();
+      for (const r of progress) byCourse.set(r.courseKey, (byCourse.get(r.courseKey) ?? 0) + 1);
+      const skills = [...byCourse.entries()].map(([courseKey, done]) => {
+        const reg = ACADEMY_REGISTRY[courseKey];
+        const total = reg ? Object.keys(reg.lessons).length : done;
+        return { courseKey, title: reg?.title ?? courseKey, done,
+          total, pct: total ? Math.round((done / total) * 100) : 0 };
+      }).sort((a, b) => b.pct - a.pct);
+      const certs = await db.select().from(schema.academyCertificates)
+        .where(eq(schema.academyCertificates.studentId, student.id))
+        .orderBy(desc(schema.academyCertificates.id));
+      const attempts = await db.select().from(schema.attempts)
+        .where(eq(schema.attempts.studentId, student.id));
+      const lessons = await db.select().from(schema.lessonProgress)
+        .where(eq(schema.lessonProgress.studentId, student.id));
+      const projects = await db.select().from(schema.projects)
+        .where(eq(schema.projects.studentId, student.id));
+      const focus = await db.select().from(schema.focusSessions)
+        .where(eq(schema.focusSessions.studentId, student.id));
+      return {
+        maarefaId: `MRF-${String(student.id).padStart(6, "0")}`,
+        displayName: student.displayName, username: student.username,
+        xp: student.xp, level: levelOf(student.xp), streak: student.streak,
+        joinedAt: student.createdAt.toISOString(),
+        skills,
+        certificates: certs.map((c) => ({ courseTitle: c.courseTitle, code: c.code,
+          createdAt: c.createdAt.toISOString() })),
+        stats: {
+          attempts: attempts.length,
+          modelsSolved: new Set(attempts.filter((a) => a.kind === "model")
+            .map((a) => `${a.subject}:${a.ref}`)).size,
+          lessonsDone: lessons.length,
+          projects: projects.length,
+          focusMinutes: focus.reduce((n, f) => n + f.minutes, 0),
+        },
+      };
+    },
+  }),
+
+  ideaToReality: defineAction({
+    description: "مختبر الابتكار Idea to Reality: الذكاء الاصطناعي يحوّل فكرة الطالب لخطة مشروع بمراحل ومهام، وبيحفظ المشروع ومهامه في حسابه فعليًا.",
+    request: z.object({
+      token: tokenArg,
+      idea: z.string().trim().min(5).max(1500),
+      category: z.string().max(40).default("عام"),
+    }),
+    response: z.object({
+      projectId: z.number(), title: z.string(), plan: z.string(),
+      tasks: z.array(z.string()), remaining: z.number(),
+    }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const remaining = await checkAiLimit(ctx, student.id);
+      const result = await ctx.inference.complete(
+        `طالب في ثالثة إعدادي عنده فكرة مشروع (${args.category}): ${args.idea}\n` +
+        `قيّم الفكرة بصراحة ولطف، وبعدين حوّلها لخطة تنفيذ واقعية بأدوات مجانية.\n` +
+        `title: عنوان قصير جذاب للمشروع.\n` +
+        `plan: شرح منظم بالمصرية: الفكرة بتحل مشكلة إيه، مين هيستفيد، المراحل خطوة بخطوة، الأدوات المجانية، وأكبر مخاطرة وازاي يتجنبها، من غير إيموجي.\n` +
+        `tasks: من 5 إلى 8 مهام صغيرة قابلة للتنفيذ بالترتيب، كل مهمة جملة واحدة تبدأ بفعل.`,
+        { schema: z.object({
+            title: z.string(), plan: z.string(),
+            tasks: z.array(z.string()).min(3).max(10),
+          }), timeout_secs: 120 });
+      const db = ctx.db<typeof schema>();
+      const [project] = await db.insert(schema.projects).values({
+        studentId: student.id, title: result.title.slice(0, 120),
+        category: args.category, description: result.plan.slice(0, 4000),
+        link: "", status: "قيد التنفيذ",
+      }).returning();
+      const today = new Date(`${todayCairo()}T00:00:00Z`);
+      for (const [i, t] of result.tasks.entries()) {
+        const d = new Date(today.getTime() + i * 2 * 86400000);
+        await db.insert(schema.tasks).values({
+          studentId: student.id, title: t.slice(0, 200),
+          subject: result.title.slice(0, 60),
+          date: d.toISOString().slice(0, 10),
+        });
+      }
+      ctx.invalidateQueries();
+      return { projectId: project?.id ?? 0, title: result.title,
+        plan: result.plan, tasks: result.tasks, remaining };
+    },
+  }),
+
+  getWorkspace: defineAction({
+    description: "مساحة عمل الطالب: آخر نشاط حقيقي (محاولات وملاحظات ومشاريع وكورسات) ومهامه الجاية في خط زمني واحد.",
+    request: z.object({ token: tokenArg }),
+    response: z.object({
+      activity: z.array(z.object({ kind: z.string(), title: z.string(), detail: z.string(), at: z.string() })),
+      upcomingTasks: z.array(z.object({ id: z.number(), title: z.string(), subject: z.string(), date: z.string() })),
+      counts: z.object({ notes: z.number(), projects: z.number(), courses: z.number(), bookmarks: z.number() }),
+    }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const attempts = await db.select().from(schema.attempts)
+        .where(eq(schema.attempts.studentId, student.id))
+        .orderBy(desc(schema.attempts.id)).limit(8);
+      const notes = await db.select().from(schema.notes)
+        .where(eq(schema.notes.studentId, student.id))
+        .orderBy(desc(schema.notes.id)).limit(5);
+      const projects = await db.select().from(schema.projects)
+        .where(eq(schema.projects.studentId, student.id))
+        .orderBy(desc(schema.projects.id)).limit(5);
+      const courses = await db.select().from(schema.aiCourses)
+        .where(eq(schema.aiCourses.studentId, student.id))
+        .orderBy(desc(schema.aiCourses.id)).limit(5);
+      const bookmarks = await db.select().from(schema.bookmarks)
+        .where(eq(schema.bookmarks.studentId, student.id));
+      const tasks = await db.select().from(schema.tasks)
+        .where(and(eq(schema.tasks.studentId, student.id), eq(schema.tasks.done, 0),
+          gte(schema.tasks.date, todayCairo())))
+        .orderBy(asc(schema.tasks.date)).limit(8);
+      const activity = [
+        ...attempts.map((a) => ({ kind: "attempt", title: a.title || "محاولة حل",
+          detail: `${a.correct} من ${a.total} صح (${a.scorePct}٪)`,
+          at: a.createdAt.toISOString() })),
+        ...notes.map((n) => ({ kind: "note", title: n.title, detail: "ملاحظة في مكتبتك",
+          at: n.createdAt.toISOString() })),
+        ...projects.map((p) => ({ kind: "project", title: p.title,
+          detail: `مشروع ${p.category} — ${p.status}`, at: p.createdAt.toISOString() })),
+        ...courses.map((c) => ({ kind: "course", title: c.title,
+          detail: "كورس مولّد بالذكاء الاصطناعي", at: c.createdAt.toISOString() })),
+      ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15);
+      return {
+        activity,
+        upcomingTasks: tasks.map((t) => ({ id: t.id, title: t.title,
+          subject: t.subject, date: t.date })),
+        counts: { notes: notes.length, projects: projects.length,
+          courses: courses.length, bookmarks: bookmarks.length },
+      };
     },
   }),
 } satisfies ActionsModule;

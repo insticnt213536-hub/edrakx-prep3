@@ -6,7 +6,7 @@ import { actionFields } from "./fields";
 import type { Actions } from "../../server/src/actions";
 
 const FIELDS = actionFields<typeof Actions>();
-import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp, MathText, WrittenGrade } from "./lib";
+import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp, MathText, WrittenGrade, AiOrb } from "./lib";
 import { PersonalTeacher } from "./Teacher";
 import { AiEcosystem } from "./EcosystemAi";
 import { Icon } from "./icons";
@@ -28,12 +28,25 @@ const MODES = [
   { id: "translator", icon: "languages", label: "AI Translator — ترجمة", hint: "الصق نصًا واطلب ترجمته لأي لغة مع شرح الكلمات الصعبة" },
   { id: "planner", icon: "planner", label: "AI Planner — مخطط تعلم", hint: "خطة مذاكرة أو تعلم بالأيام حسب وقتك المتاح" },
   { id: "projects", icon: "rocket", label: "AI Projects — مساعد مشروعات", hint: "خطط مشروعك خطوة بخطوة وخد أول خطوة عملية" },
+  { id: "career", icon: "target", label: "AI Career — مساعد مهني", hint: "اكتشف المسارات المهنية والمهارات اللي تبدأها من دلوقتي" },
+  { id: "creative", icon: "palette", label: "AI Creative — مساعد إبداعي", hint: "حوّل فكرتك لمحتوى أو مشروع أو تصميم بخطة تنفيذ" },
+  { id: "writing", icon: "pen", label: "AI Writing — مساعد كتابة", hint: "مقالات وتقارير وموضوعات تعبير ببنية واضحة وشرح" },
+  { id: "whatif", icon: "sparkles", label: "What If — ماذا لو؟", hint: "استكشف أسئلة افتراضية علمية: ماذا لو اختفت الجاذبية؟" },
+  { id: "multiagent", icon: "users", label: "AI Team — فريق وكلاء", hint: "مدرس وباحث ومخطط ومراجع بيشتغلوا معًا على مهمتك" },
+  { id: "reverse", icon: "reset", label: "Reverse Learning — تعلم عكسي", hint: "قول هدفك أو مشروعك، وهيستخرج لك المهارات اللازمة بالترتيب" },
 ] as const;
+const LEVELS = [
+  { id: "simple", label: "مبسط" }, { id: "beginner", label: "مبتدئ" },
+  { id: "intermediate", label: "متوسط" }, { id: "advanced", label: "متقدم" },
+  { id: "pro", label: "احترافي" },
+] as const;
+type Level = (typeof LEVELS)[number]["id"];
 type Mode = (typeof MODES)[number]["id"];
 
-export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string; subject?: string }) {
+export function AiHome({ boot, preset, subject, initialMode }: { boot: Boot; preset?: string; subject?: string; initialMode?: string }) {
   const { token, requireAuth, term } = useApp();
-  const [mode, setMode] = useState<Mode>("teacher");
+  const [mode, setMode] = useState<Mode>(() => MODES.some((m) => m.id === initialMode) ? initialMode as Mode : "teacher");
+  const [level, setLevel] = useState<Level>("intermediate");
   const [style, setStyle] = useState<"masri" | "fusha">("masri");
   const [subj, setSubj] = useState(subject ?? "");
   const [message, setMessage] = useState(preset ?? "");
@@ -57,7 +70,7 @@ export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string;
   const send = useMutation({
     mutationFn: () => api.aiChat({
       token: token ?? undefined, mode, message: message.trim(),
-      subject: subj, style, term,
+      subject: subj, style, term, level,
       image: image ? { dataBase64: image.dataBase64, mimeType: image.mimeType } : undefined,
     }),
     onMutate: () => {
@@ -95,7 +108,7 @@ export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string;
   return (
     <div>
       <div className="hero-grad rounded-3xl px-5 py-6">
-        <h1 className="flex items-center gap-2 text-2xl font-black"><Icon name="ai" size={28} /> Ma3refa AI</h1>
+        <h1 className="flex items-center gap-3 text-2xl font-black"><AiOrb size={40} state={send.isPending ? "processing" : "idle"} /> Ma3refa AI</h1>
         <p className="mt-1 text-sm opacity-90">
           مدرسك الذكي لمنهج ثالثة إعدادي: شرح، حل مسائل بالصور، مراجعة، وتحليل نقاط ضعفك
           من أخطائك الحقيقية.
@@ -136,6 +149,16 @@ export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string;
             <button key={v} type="button" aria-pressed={style === v} onClick={() => setStyle(v)}
               className={`rounded-full px-3 py-1.5 text-sm font-bold ${style === v ? "btn-grad" : "chip"}`}>
               {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1" role="group" aria-label="مستوى الشرح">
+          <span className="text-sm font-bold">مستوى الشرح:</span>
+          {LEVELS.map((l) => (
+            <button key={l.id} type="button" aria-pressed={level === l.id}
+              onClick={() => setLevel(l.id)}
+              className={`rounded-full px-3 py-1.5 text-sm font-bold ${level === l.id ? "btn-grad" : "chip"}`}>
+              {l.label}
             </button>
           ))}
         </div>

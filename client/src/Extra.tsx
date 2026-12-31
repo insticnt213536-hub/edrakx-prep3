@@ -1,3 +1,4 @@
+import { storage } from "./storage";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
@@ -185,6 +186,16 @@ export function FocusMode() {
 /* ---------- الإشعارات ---------- */
 export function Notifications() {
   const { token, nav } = useApp();
+  const [filter, setFilter] = useState("all");
+  const [readIds, setReadIds] = useState<string[]>(() => {
+    try { return JSON.parse(storage.getItem("ma3refa-notif-read") ?? "[]") as string[]; }
+    catch { return []; }
+  });
+  const markRead = (ids: string[]) => {
+    const next = [...new Set([...readIds, ...ids])].slice(-200);
+    setReadIds(next);
+    storage.setItem("ma3refa-notif-read", JSON.stringify(next));
+  };
   const q = useQuery({
     queryKey: ["notifications", token],
     queryFn: () => api.getNotifications({ token: token ?? undefined }),
@@ -195,6 +206,10 @@ export function Notifications() {
     study: "planner", revision: "flashcards", exam: "hourglass",
     content: "megaphone", weekly: "analytics",
   };
+  const labelFor: Record<string, string> = {
+    study: "مذاكرة", revision: "مراجعة", exam: "امتحانات",
+    content: "محتوى جديد", weekly: "تقرير أسبوعي",
+  };
   const goFor: Record<string, () => void> = {
     study: () => nav({ tab: "planner" }),
     revision: () => nav({ tab: "more", section: "revision" }),
@@ -202,32 +217,62 @@ export function Notifications() {
     content: () => nav({ tab: "home" }),
     weekly: () => nav({ tab: "more", section: "analytics" }),
   };
+  const items = q.data?.items ?? [];
+  const kinds = [...new Set(items.map((n) => n.kind))];
+  const shown = filter === "all" ? items : items.filter((n) => n.kind === filter);
+  const unread = items.filter((n) => !readIds.includes(String(n.id))).length;
   return (
     <div>
       <h1 className="flex items-center gap-2 text-2xl font-black">
-        <Icon name="bell" size={28} className="text-[var(--accent-strong)]" /> إشعاراتي
+        <Icon name="bell" size={28} className="text-[var(--accent-strong)]" /> مركز الإشعارات
+        {unread > 0 && (
+          <span className="badge-count px-2.5 py-0.5 text-xs">{arNum(unread)} جديد</span>
+        )}
       </h1>
       <p className="mt-1 text-sm text-[var(--dim)]">
         تنبيهات جوه المنصة من مهامك وبطاقاتك وأخطائك وجدول الامتحانات. تحكّم فيها
         من الإعدادات. (إشعارات المتصفح الخارجية مش مفعّلة في النسخة دي.)
       </p>
-      {q.isPending ? <Spinner /> : (q.data?.items.length ?? 0) === 0 ? (
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="تصنيف الإشعارات">
+        <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}
+          className={`rounded-full px-3.5 py-1.5 text-sm font-black ${filter === "all" ? "btn-grad" : "chip"}`}>
+          الكل
+        </button>
+        {kinds.map((k) => (
+          <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-black ${filter === k ? "btn-grad" : "chip"}`}>
+            {labelFor[k] ?? k}
+          </button>
+        ))}
+        {unread > 0 && (
+          <button type="button" className="chip rounded-full px-3.5 py-1.5 text-sm font-black"
+            onClick={() => markRead(items.map((n) => String(n.id)))}>
+            علّم الكل كمقروء
+          </button>
+        )}
+      </div>
+      {q.isPending ? <Spinner /> : shown.length === 0 ? (
         <Empty icon="bell" title="مفيش إشعارات دلوقتي" hint="كل مهامك وبطاقاتك تمام، كمّل كده." />
       ) : (
         <div className="mt-4 space-y-2">
-          {q.data?.items.map((n) => (
-            <button key={n.id} type="button" className="card flex w-full items-start gap-3 p-4 text-start"
-              aria-label={`${n.title}: ${n.body}`}
-              onClick={() => goFor[n.kind]?.()}>
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
-                <Icon name={iconFor[n.kind] ?? "bell"} size={22} />
-              </span>
-              <span>
-                <span className="block font-black">{n.title}</span>
-                <span className="block text-sm leading-6 text-[var(--dim)]">{n.body}</span>
-              </span>
-            </button>
-          ))}
+          {shown.map((n) => {
+            const isRead = readIds.includes(String(n.id));
+            return (
+              <button key={n.id} type="button"
+                className={`card flex w-full items-start gap-3 p-4 text-start ${isRead ? "opacity-65" : ""}`}
+                aria-label={`${n.title}: ${n.body}`}
+                onClick={() => { markRead([String(n.id)]); goFor[n.kind]?.(); }}>
+                <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
+                  <Icon name={iconFor[n.kind] ?? "bell"} size={22} />
+                  {!isRead && <span className="notif-dot absolute -top-0.5 end-0 h-2.5 w-2.5 rounded-full" />}
+                </span>
+                <span>
+                  <span className="block font-black">{n.title}</span>
+                  <span className="block text-sm leading-6 text-[var(--dim)]">{n.body}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

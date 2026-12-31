@@ -1,10 +1,10 @@
+import { storage } from "./storage";
 /* مكان تجربة الأكواد في أكاديمية البرمجة.
    - JavaScript وHTML/CSS: تنفيذ حقيقي في متصفح الطالب داخل إطار معزول.
    - لغات مدعومة أخرى: تنفيذ حقيقي في بيئة Paiza.IO الخارجية عبر أكشن
      runCode على الخادم (للمسجلين)، والنتيجة والأخطاء كما رجعت بالضبط.
    - باقي اللغات: شرح وأمثلة ونسخ وتنزيل فقط، مع بيان صريح إن التشغيل
      محتاج بيئة اللغة الرسمية — من غير أي نتيجة وهمية. */
-import { storage } from "./storage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "./api";
