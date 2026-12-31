@@ -1,3 +1,4 @@
+import { storage } from "./storage";
 /* جلسة تسجيل الدخول المحفوظة على الجهاز:
    الطالب يسجل مرة واحدة، والجلسة تفضل شغالة على نفس الجهاز لحد ما يعمل
    تسجيل خروج بنفسه. الرمز محفوظ في أكثر من مكان على الجهاز (localStorage
@@ -20,7 +21,7 @@ function readCookie(): string | null {
 
 export function readStoredToken(): string | null {
   try {
-    const fromStorage = localStorage.getItem(KEY);
+    const fromStorage = storage.getItem(KEY);
     if (fromStorage) return fromStorage;
   } catch { /* localStorage غير متاحة */ }
   return readCookie();
@@ -60,8 +61,8 @@ function idb(action: "get" | "put" | "delete", value?: string): Promise<string |
 
 export function persistToken(token: string | null) {
   try {
-    if (token) localStorage.setItem(KEY, token);
-    else localStorage.removeItem(KEY);
+    if (token) storage.setItem(KEY, token);
+    else storage.removeItem(KEY);
   } catch { /* تجاهل */ }
   writeCookie(token);
   void idb(token ? "put" : "delete", token ?? undefined);

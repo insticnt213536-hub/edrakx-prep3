@@ -1,3 +1,4 @@
+import { storage } from "./storage";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
@@ -14,9 +15,8 @@ export function useCurriculum() {
 }
 
 export function CurriculumHome() {
-  const { nav } = useApp();
+  const { nav, term, setTerm } = useApp();
   const curr = useCurriculum();
-  const [term, setTerm] = useState<1 | 2>(1);
   const [tab, setTab] = useState("subjects");
   if (curr.isPending) return <Spinner label="بنجهّز المنهج…" />;
   if (!curr.data) return <Empty icon="alert" title="المنهج مش متاح دلوقتي" hint={errMsg(curr.error)} />;
@@ -45,7 +45,7 @@ export function CurriculumHome() {
       {term === 2 ? (
         <div className="mt-5">
           <Empty icon="calendar" title="دروس الترم الثاني لسه ما صدرتش رسميًا"
-            hint="كتب الترم الثاني ٢٠٢٦/٢٠٢٧ لم تصدر بعد. أول ما تصدر من الوزارة، الدروس هتتضاف هنا بترتيب الكتاب من لوحة الإدارة — من غير أي دروس مخترعة." />
+            hint="اتحققنا يوم ٣١ ديسمبر ٢٠٢٦ من مكتبة الوزارة الإلكترونية: كتب الترم الثاني للصف الثالث الإعدادي لسه ما نزلتش رسميًا لأي مادة، فمش هنخترع دروس. أول ما تنزل هتتضاف هنا بترتيب الكتاب. مدرسك الشخصي شغال معاك في الترم الثاني لشرح أي فكرة." />
           {data.customLessons.filter((l) => l.term === 2).length > 0 && (
             <>
               <SectionTitle>دروس مضافة للترم الثاني</SectionTitle>
@@ -213,7 +213,7 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
 
   const [teachText, setTeachText] = useState("");
   const [offlineSaved, setOfflineSaved] = useState(
-    () => Boolean(localStorage.getItem(`edrakx-offline-${lessonKey}`)));
+    () => Boolean(storage.getItem(`edrakx-offline-${lessonKey}`)));
   const askAi = useMutation({
     mutationFn: (mode: "teacher" | "revision" | "explain" | "summarize" | "teachback") =>
       api.aiChat({
@@ -324,10 +324,10 @@ export function LessonView({ subjectId, lessonKey, lessonTitle, subjectName }: {
           aria-pressed={offlineSaved}
           onClick={() => {
             if (offlineSaved) {
-              localStorage.removeItem(`edrakx-offline-${lessonKey}`);
+              storage.removeItem(`edrakx-offline-${lessonKey}`);
               setOfflineSaved(false);
             } else {
-              localStorage.setItem(`edrakx-offline-${lessonKey}`,
+              storage.setItem(`edrakx-offline-${lessonKey}`,
                 JSON.stringify({ subjectName, lessonTitle, text: aiText, savedAt: new Date().toISOString() }));
               setOfflineSaved(true);
             }

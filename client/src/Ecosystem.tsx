@@ -5,7 +5,7 @@ import type { Actions } from "../../server/src/actions";
 import { api } from "./api";
 
 const FIELDS = actionFields<typeof Actions>();
-import { arNum, Empty, ErrorNote, errMsg, SectionTitle, Spinner, SubTabs, useApp, type Route } from "./lib";
+import { arNum, Empty, ErrorNote, errMsg, SectionTitle, Spinner, SubTabs, useApp, type Route, AvatarImg } from "./lib";
 import { Icon } from "./icons";
 
 const CATS = ["برمجة", "علوم", "تصميم", "ريادة أعمال", "لغات", "عام"];
@@ -351,7 +351,7 @@ export function Friends() {
             {search.data.students.length === 0 && <p className="text-sm font-bold text-[var(--dim)]">ما لقيناش طالب بالاسم ده.</p>}
             {search.data.students.map((s) => (
               <div key={s.id} className="flex items-center gap-3 rounded-xl bg-[var(--surface2)] px-3 py-2.5">
-                <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={s.avatar} size={24} /></span>
+                <span className="text-[var(--accent-strong)]" aria-hidden><AvatarImg picture={s.picture} avatar={s.avatar} size={28} /></span>
                 <span className="flex-1">
                   <span className="block font-black">{s.displayName}</span>
                   <span className="block text-xs font-bold text-[var(--dim)]" dir="ltr">@{s.username}</span>
@@ -381,7 +381,7 @@ export function Friends() {
             {friends.data.friends.map((f) => (
               <div key={f.id} className="card flex items-center gap-3 p-4">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
-                  <Icon name={f.avatar} size={26} />
+                  <AvatarImg picture={f.picture} avatar={f.avatar} size={30} />
                 </span>
                 <span className="flex-1">
                   <span className="block font-black">{f.displayName}</span>
@@ -463,7 +463,7 @@ export function Messages() {
             {inbox.data.friendRequests.map((r) => (
               <article key={`f${r.id}`} className="card flex flex-wrap items-center gap-3 p-4">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface2)] text-[var(--accent-strong)]" aria-hidden>
-                  <Icon name={r.avatar} size={26} />
+                  <AvatarImg picture={r.picture} avatar={r.avatar} size={34} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-black">{r.fromName} عايز يضيفك صديق</span>

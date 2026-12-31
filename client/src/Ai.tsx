@@ -6,7 +6,9 @@ import { actionFields } from "./fields";
 import type { Actions } from "../../server/src/actions";
 
 const FIELDS = actionFields<typeof Actions>();
-import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp , MathText } from "./lib";
+import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp, MathText, WrittenGrade } from "./lib";
+import { PersonalTeacher } from "./Teacher";
+import { AiEcosystem } from "./EcosystemAi";
 import { Icon } from "./icons";
 
 type Boot = ApiResponse<typeof api, "getBootstrap">;
@@ -30,7 +32,7 @@ const MODES = [
 type Mode = (typeof MODES)[number]["id"];
 
 export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string; subject?: string }) {
-  const { token, requireAuth } = useApp();
+  const { token, requireAuth, term } = useApp();
   const [mode, setMode] = useState<Mode>("teacher");
   const [style, setStyle] = useState<"masri" | "fusha">("masri");
   const [subj, setSubj] = useState(subject ?? "");
@@ -55,7 +57,7 @@ export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string;
   const send = useMutation({
     mutationFn: () => api.aiChat({
       token: token ?? undefined, mode, message: message.trim(),
-      subject: subj, style,
+      subject: subj, style, term,
       image: image ? { dataBase64: image.dataBase64, mimeType: image.mimeType } : undefined,
     }),
     onMutate: () => {
@@ -100,10 +102,12 @@ export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string;
         </p>
         {remaining !== null && (
           <p className="mt-2 text-xs font-bold opacity-90">
-            باقي لك {arNum(remaining)} استخدام النهاردة (مجاني)
+            باقي لك {arNum(remaining)} استخدام النهاردة في باقتك
           </p>
         )}
       </div>
+
+      <PersonalTeacher compact />
 
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="وضع Ma3refa AI">
         {MODES.map((m) => (
@@ -192,7 +196,8 @@ export function AiHome({ boot, preset, subject }: { boot: Boot; preset?: string;
           ابعت
         </button>
       </form>
-      <p className="mt-2 text-xs text-[var(--dim)]">
+      <AiEcosystem />
+      <p className="mt-6 text-xs text-[var(--dim)]">
         إجابات Ma3refa AI مولّدة بالذكاء الاصطناعي وممكن تغلط؛ راجعها دايمًا مع كتاب المدرسة،
         وهي منفصلة تمامًا عن النماذج الاسترشادية الرسمية وحلولها.
       </p>
@@ -275,17 +280,6 @@ export function ExamsHome({ boot }: { boot: Boot }) {
     onError: (e) => setError(errMsg(e)),
   });
 
-  const gradeEssay = useMutation({
-    mutationFn: (v: { qi: number; q: { text: string; answer: string } }) =>
-      api.aiGradeEssay({
-        token: token ?? undefined, question: v.q.text,
-        modelAnswer: v.q.answer, studentAnswer: written[v.qi] ?? "",
-      }),
-    onSuccess: (r, v) => setEssayGrades((g) => ({
-      ...g, [v.qi]: `تقدير Ma3refa AI: ${r.grade}\n${r.feedback}\nالإجابة النموذجية: ${v.q.answer}`,
-    })),
-    onError: (e) => setError(errMsg(e)),
-  });
 
   const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
   const ss = String(seconds % 60).padStart(2, "0");
@@ -400,30 +394,16 @@ export function ExamsHome({ boot }: { boot: Boot }) {
                       value={written[qi] ?? ""} disabled={!!result}
                       onChange={(e) => setWritten((w) => ({ ...w, [qi]: e.target.value }))}
                       placeholder="اكتب إجابتك هنا قبل ما تشوف الحل…" />
-                    {!result && (written[qi] ?? "").trim() && (
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        <button type="button" className="chip px-3 py-2 text-sm font-bold"
-                          onClick={() => setEssayGrades((g) => ({ ...g, [qi]: `الإجابة النموذجية: ${q.answer}` }))}>
-                          قارن بالإجابة النموذجية
-                        </button>
-                        <button type="button" className="chip px-3 py-2 text-sm font-bold"
-                          disabled={gradeEssay.isPending}
-                          onClick={() => gradeEssay.mutate({ qi, q })}>
-                          قيّم إجابتي بـMa3refa AI
-                        </button>
-                      </div>
+                    {!result && (written[qi] ?? "").trim() && !essayGrades[qi] && (
+                      <button type="button" className="btn-grad mt-2 rounded-xl px-4 py-2 text-sm font-black"
+                        onClick={() => setEssayGrades((g) => ({ ...g, [qi]: "confirmed" }))}>
+                        أكّد إجابتي وقيّمها بالذكاء الاصطناعي
+                      </button>
                     )}
-                    {essayGrades[qi] && (
-                      <p className="prose-ai mt-2 rounded-xl bg-[var(--surface2)] px-4 py-3 text-sm">{essayGrades[qi]}</p>
-                    )}
-                    {!result && essayGrades[qi] && (
-                      <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="تقييمك الذاتي للإجابة">
-                        {([["correct", "صح"], ["partial", "جزئي"], ["wrong", "غلط"]] as const).map(([v, label]) => (
-                          <button key={v} type="button" aria-pressed={selfGrades[qi] === v}
-                            onClick={() => setSelfGrades((g) => ({ ...g, [qi]: v }))}
-                            className={`rounded-full px-4 py-2 font-black ${selfGrades[qi] === v ? "btn-grad" : "chip"}`}>{label}</button>
-                        ))}
-                      </div>
+                    {essayGrades[qi] && (written[qi] ?? "").trim() && (
+                      <WrittenGrade question={q.text} modelAnswer={q.answer}
+                        studentAnswer={written[qi] ?? ""} subject={subject}
+                        onVerdict={(v) => setSelfGrades((g) => ({ ...g, [qi]: v }))} />
                     )}
                   </div>
                 ) : (

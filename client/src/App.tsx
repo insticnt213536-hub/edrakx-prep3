@@ -1,3 +1,4 @@
+import { storage } from "./storage";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { setFailureNoticeText } from "./api";
@@ -5,11 +6,11 @@ import { actionFields } from "./fields";
 import type { Actions } from "../../server/src/actions";
 
 const FIELDS = actionFields<typeof Actions>();
-import { api, type ApiResponse } from "./api";
+import { api, isSingleFileMode, MA3REFA_LIVE_ORIGIN, type ApiResponse } from "./api";
 import {
   arNum, Ctx, daysUntil, Empty, ErrorNote, errMsg, fmtDate,
   ProgressBar, SectionTitle, Spinner, useApp, type Route, MathText, StepExplain,
-} from "./lib";
+AvatarImg } from "./lib";
 import { ModelList, ModelsHome, ModelSolver } from "./Models";
 import { CurriculumHome, LessonView, SubjectCurriculum } from "./Curriculum";
 import { AiHome, ExamsHome } from "./Ai";
@@ -19,6 +20,8 @@ import {
 } from "./More";
 import { AVATARS, Icon } from "./icons";
 import { ExamSchedule } from "./Schedule";
+import { PersonalTeacher } from "./Teacher";
+import { AssessmentsHome } from "./Assessments";
 import { persistToken, readStoredToken, restoreTokenFromBackup } from "./session";
 import { QuestionFigure, hasFigure } from "./Figures";
 import { ChallengeHome } from "./Challenge";
@@ -65,28 +68,34 @@ export function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [pendingRoute, setPendingRoute] = useState<Route | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => {
-    const saved = localStorage.getItem("edrakx-theme");
+    const saved = storage.getItem("edrakx-theme");
     if (saved === "light" || saved === "dark") return saved;
     return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   });
   const queryClient = useQueryClient();
-  const [lang, setLang] = useState<string>(() => localStorage.getItem("edrakx-lang") ?? "ar");
+  const [lang, setLang] = useState<string>(() => storage.getItem("edrakx-lang") ?? "ar");
   const [fontScale, setFontScale] = useState<number>(
-    () => Number(localStorage.getItem("edrakx-font") ?? 100));
+    () => Number(storage.getItem("edrakx-font") ?? 100));
+  const [term, setTermState] = useState<1 | 2>(
+    () => storage.getItem("ma3refa-term") === "2" ? 2 : 1);
+  const setTerm = (t: 1 | 2) => {
+    setTermState(t);
+    storage.setItem("ma3refa-term", String(t));
+  };
 
   useEffect(() => {
     document.documentElement.lang = lang === "en" ? "en" : "ar";
     document.documentElement.dir = lang === "en" ? "ltr" : "rtl";
     document.documentElement.style.fontSize = `${(fontScale / 100) * 16}px`;
-    localStorage.setItem("edrakx-lang", lang);
-    localStorage.setItem("edrakx-font", String(fontScale));
+    storage.setItem("edrakx-lang", lang);
+    storage.setItem("edrakx-font", String(fontScale));
   }, [lang, fontScale]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    localStorage.setItem("edrakx-theme", theme);
+    storage.setItem("edrakx-theme", theme);
     document.querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", theme === "dark" ? "#03081f" : "#050d2b");
+      ?.setAttribute("content", theme === "dark" ? "#03081f" : "#ffffff");
   }, [theme]);
 
   const setToken = (t: string | null) => {
@@ -114,13 +123,23 @@ export function App() {
     return false;
   };
 
+  const savedSettings = useQuery({
+    queryKey: ["settings", token],
+    queryFn: () => api.getSettings({ token: token ?? undefined }),
+    enabled: !!token,
+  });
+  useEffect(() => {
+    if (savedSettings.data) setTerm(savedSettings.data.term === 2 ? 2 : 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSettings.data?.term]);
+
   const boot = useQuery({
     queryKey: ["bootstrap", token],
     queryFn: () => api.getBootstrap({ token: token ?? undefined }),
   });
 
   return (
-    <Ctx.Provider value={{ theme, setTheme, token, setToken, nav, route, requireAuth }}>
+    <Ctx.Provider value={{ theme, setTheme, token, setToken, nav, route, requireAuth, term, setTerm }}>
       <div className="min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--text)]">
         <header className="app-bar sticky top-0 z-20 pt-safe shadow-[0_10px_30px_-18px_var(--glow-navy)]">
           <div className="mx-auto flex max-w-[1440px] items-center gap-1.5 px-2 py-2.5 sm:gap-2 sm:px-3">
@@ -149,14 +168,14 @@ export function App() {
                 <Icon name="bell" size={20} />
               </button>
               <button type="button" className="bar-chip flex h-9 shrink-0 items-center justify-center gap-1.5 px-2.5 text-xs font-black sm:h-10 sm:px-3"
-                aria-label={theme === "dark" ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن"}
+                aria-label={theme === "dark" ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الليلي"}
                 aria-pressed={theme === "dark"}
-                title={theme === "dark" ? "الوضع الفاتح" : "الوضع الداكن"}
+                title={theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}
                 onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
                 <span className="text-[var(--accent-strong)]" aria-hidden>
                   <Icon name={theme === "dark" ? "sun" : "moon"} size={19} />
                 </span>
-                <span className="hidden min-[560px]:inline">{theme === "dark" ? "فاتح" : "داكن"}</span>
+                <span>{theme === "dark" ? "نهاري" : "ليلي"}</span>
               </button>
               {boot.data?.student ? (
                 <button type="button" className="bar-chip flex items-center gap-2 px-3 py-2 text-sm font-black"
@@ -252,8 +271,38 @@ function Page({ boot, route, onSettings }: { boot: Boot; route: Route; onSetting
   }
 }
 
+function DeveloperSection() {
+  return (
+    <div>
+      <h1 className="flex items-center gap-2 text-2xl font-black">
+        <Icon name="code" size={28} className="text-[var(--accent-strong)]" />
+        المطوّر <span className="text-[var(--dim)]" dir="ltr">Developer</span>
+      </h1>
+      <section aria-label="بيانات المطوّر" className="card mt-4 p-6 text-center">
+        <span className="btn-grad mx-auto flex h-20 w-20 items-center justify-center rounded-full text-4xl font-black" aria-hidden>ع</span>
+        <p className="mt-4 text-3xl font-black">عبدالعزيز</p>
+        <p className="mt-1 font-bold text-[var(--dim)]">
+          <span dir="ltr">Full-Stack Developer</span> — مطوّر ويب متكامل
+        </p>
+        <p className="mx-auto mt-3 max-w-md leading-8 text-[var(--dim)]">
+          صاحب منصة مَعْرِفَة ومطوّرها. لو عندك ملحوظة على المنصة أو عايز موقع
+          أو منصة تعليمية، كلّمه واتساب على طول.
+        </p>
+        <a href="https://wa.me/201287310252" target="_blank" rel="noreferrer"
+          aria-label="افتح واتساب عبدالعزيز على رقم 01287310252"
+          className="btn-grad mx-auto mt-5 flex w-fit items-center gap-2 rounded-full px-7 py-3.5 text-lg font-black">
+          <Icon name="message" size={22} />
+          واتساب <span dir="ltr">01287310252</span>
+        </a>
+      </section>
+    </div>
+  );
+}
+
 function MoreMenu({ boot, section, onSettings }: { boot: Boot; section?: string; onSettings: (v: { fontScale: number; lang: string }) => void }) {
   const { nav } = useApp();
+  if (section === "assessments") return <AssessmentsHome boot={boot} />;
+  if (section === "developer") return <DeveloperSection />;
   if (section === "analytics") return <Analytics boot={boot} />;
   if (section === "library") return <Library />;
   if (section === "mistakes") return <Mistakes />;
@@ -271,6 +320,8 @@ function MoreMenu({ boot, section, onSettings }: { boot: Boot; section?: string;
   if (section === "ecosystem") return <EcosystemHome />;
   if (section === "admin" && boot.isOwner) return <Admin />;
   const items: [string, string, string, string][] = [
+    ["assessments", "book", "كتب التقييمات", "حل كتاب الأداءات والتقييمات وتقييم AI لإجابتك"],
+    ["developer", "code", "المطوّر", "Developer — صاحب المنصة والتواصل واتساب"],
     ["analytics", "analytics", "تحليلاتي", "مستواك في المواد وشاراتك ولوحة الصدارة"],
     ["mistakes", "mistakes", "دفتر الأخطاء", "كل غلطاتك متجمعة للمراجعة"],
     ["flashcards", "flashcards", "بطاقات المراجعة", "تكرار متباعد يثبّت المعلومة"],
@@ -380,7 +431,7 @@ function RotatingBook() {
               <span className="book-cover-title">مَعْرِفَة</span>
               <span className="book-cover-rule" />
               <span className="book-cover-sub">النماذج الرسمية</span>
-              <span className="book-cover-count">١٤٥ نموذجًا • ٣٠٠٠ سؤال</span>
+              <span className="book-cover-count">١٨٥ نموذجًا • ٣٧٣٨ سؤال</span>
             </span>
           </div>
           {/* الغلاف الخلفي */}
@@ -452,6 +503,25 @@ function Home({ boot }: { boot: Boot }) {
           <span className="absolute end-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-[var(--accent)]" aria-hidden />
         </button>
       </section>
+
+      {/* مدرسك الشخصي في أول الشاشة (طلب عبدالعزيز) */}
+      <PersonalTeacher />
+
+      {/* كتب التقييمات */}
+      <button type="button" aria-label="افتح كتب التقييمات وحلها"
+        onClick={() => nav({ tab: "more", section: "assessments" })}
+        className="card mt-3 flex w-full items-center gap-3 !rounded-[1.5rem] p-4 text-start transition hover:-translate-y-0.5">
+        <span className="btn-grad flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" aria-hidden>
+          <Icon name="book" size={26} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-black">كتب التقييمات</span>
+          <span className="block text-sm font-semibold text-[var(--dim)]">
+            حل أسئلة كتاب الأداءات والتقييمات بنفسك، والذكاء الاصطناعي يقيّم إجابتك ويشرح لك لو غلطت
+          </span>
+        </span>
+        <Icon name="chevron" size={20} className="shrink-0 text-[var(--accent-strong)]" />
+      </button>
 
       {/* هيرو النماذج الاسترشادية — الكتاب 360° في نفس مكانه على الشمال */}
       <section aria-label="النماذج الاسترشادية الرسمية"
@@ -1131,7 +1201,7 @@ function GoogleSignIn({ onDone, onError }: {
   };
 
   useEffect(() => {
-    if (!clientId || !buttonRef.current) return;
+    if (isSingleFileMode || !clientId || !buttonRef.current) return;
     let cancelled = false;
     const render = () => {
       if (cancelled || !buttonRef.current) return;
@@ -1172,6 +1242,17 @@ function GoogleSignIn({ onDone, onError }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId]);
 
+  if (isSingleFileMode) {
+    return (
+      <p className="mt-4 rounded-2xl bg-[var(--surface2)] px-4 py-3 text-center text-sm font-bold leading-7" role="note">
+        تسجيل الدخول بجوجل ما بيشتغلش من ملف HTML المحلي، لكنه شغال من{" "}
+        <a href={MA3REFA_LIVE_ORIGIN} target="_blank" rel="noreferrer" className="font-black text-[var(--accent-strong)]">
+          موقع مَعْرِفَة
+        </a>
+        . من الملف ده سجّل باسم المستخدم وكلمة السر تحت، وحسابك وتقدمك هيتحفظوا على السيرفر.
+      </p>
+    );
+  }
   if (config.isPending) return null;
   if (!clientId) {
     return (
@@ -1380,7 +1461,7 @@ function HomeLeaderboard({ boot, compact }: { boot: Boot; compact?: boolean }) {
       displayName: boot.student?.displayName ?? "",
       avatar: boot.student?.avatar ?? "bird",
       academicYear: boot.student?.academicYear ?? "2026/2027",
-      leaderboardOptIn: true,
+      leaderboardOptIn: true, plan: boot.student?.plan ?? "FREE",
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
@@ -1436,7 +1517,7 @@ function HomeLeaderboard({ boot, compact }: { boot: Boot; compact?: boolean }) {
                     {arNum(r.rank)}
                   </span>
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--accent-strong)] ring-2 ring-[var(--accent)]" aria-hidden>
-                    <Icon name={r.avatar} size={22} />
+                    <AvatarImg picture={r.picture} avatar={r.avatar} size={22} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-black leading-tight">{r.displayName}{r.isMe ? " (انت)" : ""}</span>
@@ -1520,7 +1601,7 @@ function HomeLeaderboard({ boot, compact }: { boot: Boot; compact?: boolean }) {
                     aria-label={`الترتيب ${r.rank}: ${r.displayName} — ${r.xp} نقطة${r.isMe ? " (ده انت)" : ""}`}>
                     {r.rank === 1 && <Icon name="crown" size={26} className="mb-0.5 text-[var(--accent-strong)]" />}
                     <span className={`flex items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-strong)] ring-4 ${r.rank === 1 ? "h-16 w-16 ring-[var(--orange-300)]" : "h-12 w-12 ring-[var(--navy-100)]"}`} aria-hidden>
-                      <Icon name={r.avatar} size={r.rank === 1 ? 34 : 28} />
+                      <AvatarImg picture={r.picture} avatar={r.avatar} size={r.rank === 1 ? 40 : 34} />
                     </span>
                     <span className={`mt-2 flex w-full flex-col items-center rounded-t-3xl px-1 pb-3 pt-2 ${r.rank === 1 ? "bg-[var(--grad-orange)] text-[var(--on-accent)]" : "bg-[var(--surface2)]"}`}
                       style={{ minHeight: r.rank === 1 ? 118 : i === 0 ? 92 : 78 }}>
@@ -1543,7 +1624,7 @@ function HomeLeaderboard({ boot, compact }: { boot: Boot; compact?: boolean }) {
                     className={`flex items-center gap-3 px-4 py-3 ${r.isMe ? "bg-[var(--accent-soft)]" : ""}`}
                     aria-label={`الترتيب ${r.rank}: ${r.displayName} — ${r.xp} نقطة${r.isMe ? " (ده انت)" : ""}`}>
                     <span className="flex w-9 shrink-0 items-center justify-center text-lg font-black text-[var(--dim)]">{arNum(r.rank)}</span>
-                    <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={r.avatar} size={26} /></span>
+                    <span className="text-[var(--accent-strong)]" aria-hidden><AvatarImg picture={r.picture} avatar={r.avatar} size={26} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-black">{r.displayName}{r.isMe ? " (انت)" : ""}</span>
                       <span className="block text-xs font-bold text-[var(--dim)]">مستوى {arNum(r.level)}</span>

@@ -8,7 +8,8 @@
     "build": "bun ./scripts/build-client.ts",
     "dev": "bun run build && bun --watch ./server/src/index.ts",
     "start": "bun ./server/src/index.ts",
-    "typecheck": "tsc --noEmit -p client/tsconfig.json && tsc --noEmit -p server/tsconfig.json"
+    "typecheck": "tsc --noEmit -p client/tsconfig.json && tsc --noEmit -p server/tsconfig.json",
+    "build:single": "bun ./scripts/build-single-html.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "5.100.10",

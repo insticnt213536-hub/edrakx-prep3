@@ -1,6 +1,37 @@
 // عميل RPC للنسخة المستقلة: كل أكشن في server/src/actions.ts بيتنادى
 // بـ POST /api/actions، والسيرفر بيتحقق من الطلب والرد بنفس مخططات Zod.
+// على الموقع الطلبات بتروح لنفس النطاق، أما ملف HTML الواحد المفتوح من
+// الجهاز (file://) فبيتصل بسيرفر مَعْرِفَة الحي على Railway؛ السيرفر
+// بيقبل أصل الملف المحلي (Origin: null) بـ CORS محدود من غير كوكيز.
 import type { Actions } from "../../server/src/actions";
+
+declare const __MA3REFA_API_ORIGIN__: string | undefined;
+
+export const MA3REFA_LIVE_ORIGIN = "https://ma3refa.up.railway.app";
+export const isSingleFileMode =
+  typeof window !== "undefined" &&
+  window.location.protocol !== "http:" &&
+  window.location.protocol !== "https:";
+
+const buildApiOrigin =
+  typeof __MA3REFA_API_ORIGIN__ === "string" ? __MA3REFA_API_ORIGIN__ : "";
+const apiOrigin = buildApiOrigin || (isSingleFileMode ? MA3REFA_LIVE_ORIGIN : "");
+
+/* روابط ملفات المكتبة بترجع من السيرفر نسبية (/files/...)؛ من ملف محلي
+   لازم تبقى مطلقة على نطاق السيرفر الحي عشان الصور وPDF يفتحوا. */
+function absolutizeFileUrls(value: unknown): unknown {
+  if (!apiOrigin) return value;
+  if (typeof value === "string") {
+    return value.startsWith("/files/") ? `${apiOrigin}${value}` : value;
+  }
+  if (Array.isArray(value)) return value.map(absolutizeFileUrls);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, absolutizeFileUrls(item)]),
+    );
+  }
+  return value;
+}
 
 // الطلب بصيغة الإدخال (الحقول اللي ليها قيمة افتراضية اختيارية)،
 // والرد بصيغة الإخراج من مخططات Zod بتاعة الأكشن نفسه.
@@ -16,17 +47,24 @@ type Api = { [K in keyof typeof Actions]: (args: Req<(typeof Actions)[K]>) => Pr
 
 async function callAction(action: string, args: unknown): Promise<unknown> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const adminToken = localStorage.getItem("edrakx-admin-token");
-  if (adminToken) headers["x-admin-token"] = adminToken;
+  try {
+    const adminToken = localStorage.getItem("edrakx-admin-token");
+    if (adminToken) headers["x-admin-token"] = adminToken;
+  } catch { /* التخزين المحلي مقفول في بعض عارضات الملفات */ }
   let response: Response;
   try {
-    response = await fetch("/api/actions", {
+    response = await fetch(`${apiOrigin}/api/actions`, {
       method: "POST",
       headers,
       body: JSON.stringify({ action, args: args ?? {} }),
+      credentials: "omit",
     });
   } catch {
-    throw new Error("حصلت مشكلة في الاتصال، جرّب تاني.");
+    throw new Error(
+      isSingleFileMode
+        ? "مش قادرين نوصل لسيرفر مَعْرِفَة الحي دلوقتي. اتأكد إن الإنترنت شغال وجرّب تاني؛ النماذج وتسجيل الدخول محتاجين اتصال بالسيرفر."
+        : "حصلت مشكلة في الاتصال، جرّب تاني.",
+    );
   }
   const payload = (await response.json().catch(() => null)) as
     | { result?: unknown; error?: string }
@@ -35,7 +73,7 @@ async function callAction(action: string, args: unknown): Promise<unknown> {
     const msg = payload?.error || "حصلت مشكلة في السيرفر، جرّب تاني.";
     throw new Error(msg);
   }
-  return payload?.result;
+  return absolutizeFileUrls(payload?.result);
 }
 
 export const api = new Proxy(

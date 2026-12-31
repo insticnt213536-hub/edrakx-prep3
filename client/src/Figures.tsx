@@ -5,6 +5,27 @@
 
 import { Fragment, useId } from "react";
 import { Icon } from "./icons";
+import map1 from "./assets/maps/social-1.webp";
+import map2 from "./assets/maps/social-2.webp";
+import map3 from "./assets/maps/social-3.webp";
+import map4 from "./assets/maps/social-4.webp";
+import map5 from "./assets/maps/social-5.webp";
+import map6 from "./assets/maps/social-6.webp";
+import map7 from "./assets/maps/social-7.webp";
+import map8 from "./assets/maps/social-8.webp";
+import map9 from "./assets/maps/social-9.webp";
+import map10 from "./assets/maps/social-10.webp";
+import map11 from "./assets/maps/social-11.webp";
+import map12 from "./assets/maps/social-12.webp";
+import map13 from "./assets/maps/social-13.webp";
+import map141 from "./assets/maps/social-14-1.webp";
+import map142 from "./assets/maps/social-14-2.webp";
+import map143 from "./assets/maps/social-14-3.webp";
+import map15 from "./assets/maps/social-15.webp";
+import map16Am from "./assets/maps/social-16-americas.webp";
+import map16Au from "./assets/maps/social-16-australia.webp";
+import map17 from "./assets/maps/social-17.webp";
+import map18 from "./assets/maps/social-18.webp";
 
 type Pt = [number, number];
 type Seg = [string, string, string?, boolean?];
@@ -1998,6 +2019,57 @@ const FIGURES: Record<string, React.ReactNode> = {
   "art:8:8": <ArtFigure variant="paperCrafts" />,
   "art:9:7": <ArtFigure variant="paper" />, "art:9:8": <ArtFigure variant="copyShape" />,
   "art:10:7": <ArtFigure variant="lantern" />,
+  /* النماذج الجديدة 16-18 والمواد غير المضافة 11-15 (2026-12-31) */
+  "science:16:25": <ResistorNetwork mode="parallel" count={2} />,
+  "scienceen:16:25": <ResistorNetwork mode="parallel" count={2} en />,
+  "science:16:26": pun(["A", "a"], ["a", "a"], "مربع بانيت للتزاوج بين فرد هجين (Aa) وفرد متنحٍّ (aa): الأمشاج A وa من الهجين، وa وa من المتنحي."),
+  "scienceen:16:26": pun(["A", "a"], ["a", "a"], "Punnett square: heterozygous parent (Aa) gametes A, a; recessive parent (aa) gametes a, a."),
+  "science:17:9": <OhmGraph />, "scienceen:17:9": <OhmGraph en />,
+  "science:17:10": magnet(), "scienceen:17:10": magnet(true),
+  "science:17:15": motor(), "scienceen:17:15": motor(true),
+  "science:17:16": pop(), "scienceen:17:16": pop(true),
+  "science:18:13": motor(), "scienceen:18:13": motor(true),
+  "science:18:14": chrom(), "scienceen:18:14": chrom(true),
+  "math:16:12": blank(), "math:17:17": blank(), "math:18:15": blank(),
+  "mathen:17:17": blank(true),
+  "math:16:15": geo({ pts: { A: [90, 45], B: [60, 200], C: [320, 200], D: [185, 200] },
+    segs: [["A", "B"], ["B", "C"], ["C", "A"], ["B", "D"]], polys: [["A", "B", "C"]],
+    desc: "النقطة D على AC: ‏AD = 9 سم، وDC = 3 سم، والمثلثان BDC وABC متشابهان، والمطلوب طول BC." } as GeoSpec),
+  "mathen:16:15": geo({ pts: { A: [90, 45], B: [60, 200], C: [320, 200], D: [185, 200] },
+    segs: [["A", "B"], ["B", "C"], ["C", "A"], ["B", "D"]], polys: [["A", "B", "C"]],
+    desc: "D lies on AC: AD = 9 cm, DC = 3 cm, triangles BDC and ABC are similar; find BC." } as GeoSpec, true),
+  "math:17:14": geo({ pts: { A: [70, 55], B: [300, 55], C: [320, 200], D: [55, 200], M: [188, 128] },
+    segs: [["A", "B", "4"], ["B", "C"], ["C", "D"], ["D", "A"], ["A", "C"], ["B", "D"]],
+    polys: [["A", "B", "M"], ["C", "D", "M"]],
+    desc: "القطران AC وBD يتقاطعان في M: ‏AB = 4 سم، وAM = 6 سم، وBM = 3 سم، وMD = 5 سم، وMC = 10 سم." } as GeoSpec),
+  "mathen:17:14": geo({ pts: { A: [70, 55], B: [300, 55], C: [320, 200], D: [55, 200], M: [188, 128] },
+    segs: [["A", "B", "4"], ["B", "C"], ["C", "D"], ["D", "A"], ["A", "C"], ["B", "D"]],
+    polys: [["A", "B", "M"], ["C", "D", "M"]],
+    desc: "Diagonals AC and BD intersect at M: AB = 4 cm, AM = 6 cm, BM = 3 cm, MD = 5 cm, MC = 10 cm." } as GeoSpec, true),
+  "math:18:14": geo({ pts: { A: [80, 40], X: [150, 110], Y: [235, 105], E: [235, 205], F: [330, 200] },
+    segs: [["A", "E"], ["A", "F"], ["X", "Y", "7"], ["E", "F", "21"]], polys: [["A", "X", "Y"], ["A", "E", "F"]],
+    desc: "المثلث AXY صورة المثلث AEF بتمدد مركزه A: ‏XY = 7 سم، وEF = 21 سم، وAX = 5 سم." } as GeoSpec),
+
+  "math:16:6": geo({ pts: { X: [60, 190], Y: [150, 190], Z: [105, 70], K: [230, 190], L: [300, 190], M: [265, 110] },
+    segs: [["X", "Y", "8"], ["Y", "Z", "5"], ["Z", "X", "7"], ["K", "L"], ["L", "M"], ["M", "K"]],
+    polys: [["X", "Y", "Z"], ["K", "L", "M"]], angles: [["Y", "60°", 30, -6]],
+    desc: "المثلثان XYZ وKLM متشابهان: XY = 8 سم، وYZ = 5 سم، وXZ = 7 سم، وقياس زاوية Y يساوي 60°." } as GeoSpec),
+  "mathen:16:6": geo({ pts: { X: [60, 190], Y: [150, 190], Z: [105, 70], K: [230, 190], L: [300, 190], M: [265, 110] },
+    segs: [["X", "Y", "8"], ["Y", "Z", "5"], ["Z", "X", "7"], ["K", "L"], ["L", "M"], ["M", "K"]],
+    polys: [["X", "Y", "Z"], ["K", "L", "M"]], angles: [["Y", "60°", 30, -6]],
+    desc: "Triangles XYZ and KLM are similar: XY = 8 cm, YZ = 5 cm, XZ = 7 cm, angle Y = 60°." } as GeoSpec, true),
+  "math:16:9": geo({ pts: { A: [80, 60], B: [80, 200], C: [300, 200], D: [300, 60] },
+    segs: [["A", "B", "40"], ["B", "C", "30"], ["C", "A"], ["A", "D", "", true]], right: [["B", "A", "C"]],
+    polys: [["A", "B", "C"]],
+    desc: "المثلث ABC قائم الزاوية في B: ‏AB = 40 سم، وBC = 30 سم، والشعاع AD أفقي موازٍ للقطعة BC، وθ هي الزاوية بين AD والوتر AC." } as GeoSpec),
+  "mathen:16:9": geo({ pts: { A: [80, 60], B: [80, 200], C: [300, 200], D: [300, 60] },
+    segs: [["A", "B", "40"], ["B", "C", "30"], ["C", "A"], ["A", "D", "", true]], right: [["B", "A", "C"]],
+    polys: [["A", "B", "C"]],
+    desc: "Triangle ABC is right-angled at B: AB = 40 cm, BC = 30 cm, ray AD is horizontal and parallel to BC, θ is the angle between AD and hypotenuse AC." } as GeoSpec, true),
+  "math:17:9": <SlopeLine rise={1} run={3} />, "mathen:17:9": <SlopeLine rise={1} run={3} en />,
+  "art:11:7": <ArtFigure variant="paper" />, "art:12:7": <ArtFigure variant="mosaic" />,
+  "art:13:7": <ArtFigure variant="geoShapesOval" />, "art:14:7": <ArtFigure variant="vase" />,
+  "art:15:7": <ArtFigure variant="lantern" />,
 };
 
 export const FIGURE_COUNT =
@@ -2006,9 +2078,44 @@ export const FIGURE_COUNT =
 export const SCIENCE_FIGURE_COUNT = Object.keys(FIGURES)
   .filter((k) => k.startsWith("science:") || k.startsWith("scienceen:")).length;
 
+
+/* خرائط الدراسات الاجتماعية الأصلية مقصوصة من ملفات النماذج الاسترشادية
+   نفسها بأرقامها كما هي (طلب عبدالعزيز 2026-12-31: الخرائط المرسومة وحشة). */
+const SOCIAL_MAPS: Record<string, string> = {};
+[map1, map2, map3, map4, map5, map6, map7, map8, map9, map10, map11, map12, map13, null, map15]
+  .forEach((src, i) => {
+    if (!src) return;
+    for (const q of [1, 2, 3]) SOCIAL_MAPS[`social:${i + 1}:${q}`] = src;
+  });
+SOCIAL_MAPS["social:14:1"] = map141;
+SOCIAL_MAPS["social:14:2"] = map142;
+SOCIAL_MAPS["social:14:3"] = map143;
+SOCIAL_MAPS["social:16:1"] = map16Am;
+SOCIAL_MAPS["social:16:2"] = map16Am;
+SOCIAL_MAPS["social:16:3"] = map16Au;
+for (const q of [1, 2, 3]) {
+  SOCIAL_MAPS[`social:17:${q}`] = map17;
+  SOCIAL_MAPS[`social:18:${q}`] = map18;
+}
+
+function OriginalMap({ src, model }: { src: string; model: number }) {
+  return (
+    <figure className="mt-3 rounded-2xl border border-[var(--border)] bg-white px-2 py-2">
+      <img src={src} loading="lazy"
+        alt={`خريطة النموذج الاسترشادي رقم ${model} في الدراسات الاجتماعية بأرقامها الأصلية`}
+        className="mx-auto max-h-[520px] w-full object-contain" />
+      <figcaption className="mt-2 text-center text-xs font-semibold text-slate-600">
+        خريطة النموذج الأصلية بأرقامها كما هي في ملف النموذج الاسترشادي
+      </figcaption>
+    </figure>
+  );
+}
+
 export function QuestionFigure({ subject, model, num }:
   { subject: string; model: number; num: string }) {
   const key = `${subject}:${model + 1}:${num}`;
+  const original = SOCIAL_MAPS[key];
+  if (original) return <OriginalMap src={original} model={model + 1} />;
   const map = SOCIAL[key];
   if (map) return <MapFigure spec={map} />;
   const fig = FIGURES[key];
@@ -2017,5 +2124,5 @@ export function QuestionFigure({ subject, model, num }:
 
 export function hasFigure(subject: string, model: number, num: string): boolean {
   const key = `${subject}:${model + 1}:${num}`;
-  return key in FIGURES || key in SOCIAL;
+  return key in FIGURES || key in SOCIAL || key in SOCIAL_MAPS;
 }

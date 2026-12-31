@@ -1,3 +1,4 @@
+import { storage } from "./storage";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fileToBase64 } from "./api";
@@ -548,11 +549,10 @@ export function Library() {
 function OfflineLibrary() {
   const [items, setItems] = useState<{ key: string; subjectName: string; lessonTitle: string; text: string }[]>(() => {
     const out: { key: string; subjectName: string; lessonTitle: string; text: string }[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
+    for (const k of storage.keys()) {
       if (!k?.startsWith("edrakx-offline-")) continue;
       try {
-        const v = JSON.parse(localStorage.getItem(k) ?? "{}") as
+        const v = JSON.parse(storage.getItem(k) ?? "{}") as
           { subjectName?: string; lessonTitle?: string; text?: string };
         out.push({ key: k, subjectName: v.subjectName ?? "", lessonTitle: v.lessonTitle ?? k, text: v.text ?? "" });
       } catch { /* تجاهل */ }
@@ -580,7 +580,7 @@ function OfflineLibrary() {
                 <button type="button" className="chip px-3 py-1 text-sm font-bold"
                   aria-label={`حذف ${it.lessonTitle} من دون اتصال`}
                   onClick={() => {
-                    localStorage.removeItem(it.key);
+                    storage.removeItem(it.key);
                     setItems(items.filter((x) => x.key !== it.key));
                   }}>حذف</button>
               </div>
@@ -957,11 +957,42 @@ export function Profile({ boot }: { boot: Boot }) {
   const save = useMutation({
     mutationFn: () => api.updateProfile({
       token: token ?? undefined, displayName: displayName.trim(),
-      avatar, academicYear: year, leaderboardOptIn: optIn,
+      avatar, academicYear: year, leaderboardOptIn: optIn, plan: student?.plan ?? "FREE",
     }),
     onSuccess: () => { setSaved(true); invalidate("bootstrap"); },
     onError: (e) => setError(errMsg(e)),
   });
+  const [picError, setPicError] = useState("");
+  const uploadPic = useMutation({
+    mutationFn: (image: { dataBase64: string; mimeType: string }) =>
+      api.setProfilePicture({ token: token ?? undefined, image }),
+    onSuccess: () => { setPicError(""); invalidate("bootstrap"); },
+    onError: (e) => setPicError(errMsg(e)),
+  });
+  const removePic = useMutation({
+    mutationFn: () => api.removeProfilePicture({ token: token ?? undefined }),
+    onSuccess: () => invalidate("bootstrap"),
+    onError: (e) => setPicError(errMsg(e)),
+  });
+  const onPickPicture = async (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setPicError("الملف ده مش صورة. اختار صورة من جهازك (JPG أو PNG أو WebP).");
+      return;
+    }
+    try {
+      const bmp = await createImageBitmap(file);
+      const scale = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bmp.width * scale));
+      canvas.height = Math.max(1, Math.round(bmp.height * scale));
+      canvas.getContext("2d")?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      uploadPic.mutate({ dataBase64: dataUrl.split(",")[1] ?? "", mimeType: "image/jpeg" });
+    } catch {
+      setPicError("مش قادر أقرأ الصورة دي. جرّب صورة تانية بصيغة JPG أو PNG.");
+    }
+  };
   const logout = useMutation({
     mutationFn: () => api.logout({ token: token ?? undefined }),
     onSuccess: () => { setToken(null); invalidate("bootstrap"); nav({ tab: "home" }); },
@@ -1003,7 +1034,32 @@ export function Profile({ boot }: { boot: Boot }) {
           <input {...FIELDS.updateProfile.displayName} id="profile-name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
         </div>
         <div>
-          <p className="text-sm font-bold" id="avatar-label">الأفاتار</p>
+          <p className="text-sm font-bold" id="picture-label">صورة البروفايل</p>
+          <p className="mt-1 text-xs leading-5 text-[var(--dim)]">
+            اختار صورة من جهازك، هتتصغر تلقائيًا وتتحفظ مع حسابك على السيرفر
+            وتظهر في حسابك والترتيب والتحديات والأصدقاء، حتى من جهاز تاني.
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <label htmlFor="profile-picture" className="chip cursor-pointer px-4 py-2 text-sm font-black text-[var(--accent-strong)]">
+              <span className="flex items-center gap-1.5">
+                <Icon name="camera" size={17} />
+                {uploadPic.isPending ? "بيرفع الصورة…" : student.picture ? "غيّر صورتي" : "اختار صورة من جهازي"}
+              </span>
+            </label>
+            <input id="profile-picture" type="file" accept="image/*" className="sr-only"
+              aria-labelledby="picture-label"
+              onChange={(e) => { void onPickPicture(e.target.files?.[0]); e.target.value = ""; }} />
+            {student.picture && (
+              <button type="button" className="chip px-4 py-2 text-sm font-black text-[var(--bad)]"
+                disabled={removePic.isPending} onClick={() => removePic.mutate()}>
+                شيل الصورة وارجع للافتراضية
+              </button>
+            )}
+          </div>
+          <ErrorNote message={picError} />
+        </div>
+        <div>
+          <p className="text-sm font-bold" id="avatar-label">الأفاتار الافتراضي</p>
           <div className="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby="avatar-label">
             {AVATARS.map((a) => (
               <button key={a} type="button" aria-pressed={avatar === a} aria-label="اختيار أفاتار"
@@ -1072,6 +1128,21 @@ export function Admin() {
     onSuccess: () => { setAnnTitle(""); setAnnBody(""); invalidate("admin", "bootstrap"); },
     onError: (e) => setError(errMsg(e)),
   });
+  const aiPanel = useQuery({ queryKey: ["admin-ai"], queryFn: () => api.adminAiPanel({}) });
+  const [planLimits, setPlanLimits] = useState<Record<string, string>>({});
+  const [planUser, setPlanUser] = useState("");
+  const [planName, setPlanName] = useState<"FREE" | "PLUS" | "EXTRA" | "PRO">("PLUS");
+  const saveLimit = useMutation({
+    mutationFn: (v: { plan: "FREE" | "PLUS" | "EXTRA" | "PRO"; dailyLimit: number }) =>
+      api.adminSetPlanLimit(v),
+    onSuccess: () => invalidate("admin-ai"),
+    onError: (e) => setError(errMsg(e)),
+  });
+  const setStudentPlan = useMutation({
+    mutationFn: () => api.adminSetStudentPlan({ username: planUser.trim(), plan: planName }),
+    onSuccess: () => invalidate("admin-ai"),
+    onError: (e) => setError(errMsg(e)),
+  });
   const customLesson = useMutation({
     mutationFn: (v: { action: "add" | "delete"; id?: number }) =>
       api.adminCustomLesson({ ...v, ...lesson }),
@@ -1118,6 +1189,58 @@ export function Admin() {
           {saveGoogle.isPending ? "بنحفظ…" : "احفظ وفعّل تسجيل جوجل"}
         </button>
       </form>
+
+      <SectionTitle sub="حدود باقات FREE وPLUS وEXTRA وPRO واستخدام الذكاء الاصطناعي — الدفع مش مربوط، فالباقات بتتفعّل من هنا بس.">
+        <Icon name="ai" size={24} className="text-[var(--accent-strong)]" /> إدارة الذكاء الاصطناعي والباقات
+      </SectionTitle>
+      <div className="card space-y-4 p-4">
+        {aiPanel.data ? (
+          <>
+            <p className="text-sm font-bold leading-7">
+              استخدام AI النهاردة: {arNum(aiPanel.data.usageToday)} مرة — رسائل محفوظة: {arNum(aiPanel.data.messagesTotal)} — كورسات مولّدة: {arNum(aiPanel.data.coursesTotal)}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {aiPanel.data.limits.map((l) => (
+                <div key={l.plan} className="rounded-2xl bg-[var(--surface2)] p-3">
+                  <p className="font-black" dir="ltr">{l.plan}
+                    <span className="ms-2 text-sm text-[var(--dim)]">{arNum(l.students)} طالب</span>
+                  </p>
+                  <label className="mt-2 block text-sm font-bold" htmlFor={`limit-${l.plan}`}>
+                    حد AI اليومي
+                  </label>
+                  <div className="mt-1 flex gap-2">
+                    <input id={`limit-${l.plan}`} type="number" min={1} max={5000}
+                      value={planLimits[l.plan] ?? String(l.dailyLimit)}
+                      onChange={(e) => setPlanLimits((v) => ({ ...v, [l.plan]: e.target.value }))} />
+                    <button type="button" className="btn-grad shrink-0 rounded-xl px-4 py-2 font-black"
+                      onClick={() => saveLimit.mutate({
+                        plan: l.plan as "FREE" | "PLUS" | "EXTRA" | "PRO",
+                        dailyLimit: Math.max(1, Number(planLimits[l.plan] ?? l.dailyLimit) || l.dailyLimit),
+                      })}>احفظ</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto_auto]">
+              <div>
+                <label className="text-sm font-bold" htmlFor="plan-username">اسم مستخدم الطالب</label>
+                <input {...FIELDS.adminSetStudentPlan.username} id="plan-username" value={planUser} onChange={(e) => setPlanUser(e.target.value)}
+                  placeholder="username" dir="ltr" className="text-left" />
+              </div>
+              <div>
+                <label className="text-sm font-bold" htmlFor="plan-name">الباقة</label>
+                <select id="plan-name" value={planName}
+                  onChange={(e) => setPlanName(e.target.value as typeof planName)}>
+                  {["FREE", "PLUS", "EXTRA", "PRO"].map((p) => <option key={p}>{p}</option>)}
+                </select>
+              </div>
+              <button type="button" className="btn-grad self-end rounded-xl px-4 py-2.5 font-black"
+                disabled={!planUser.trim() || setStudentPlan.isPending}
+                onClick={() => setStudentPlan.mutate()}>فعّل الباقة</button>
+            </div>
+          </>
+        ) : <p className="text-sm text-[var(--dim)]">بنجهّز بيانات الذكاء الاصطناعي…</p>}
+      </div>
 
       <SectionTitle><Icon name="megaphone" size={24} className="text-[var(--accent-strong)]" /> إعلان جديد للطلاب</SectionTitle>
       <form className="card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); ann.mutate({ action: "add" }); }}>
@@ -1200,7 +1323,7 @@ export function Admin() {
         ))}
       </div>
       <p className="mt-4 text-xs leading-6 text-[var(--dim)]">
-        النماذج الاسترشادية الرسمية (١٤٥ نموذجًا و٣٠٠٠ سؤال) ثابتة من بيانات طريق النجاح الموثقة،
+        النماذج الاسترشادية الرسمية (١٨٥ نموذجًا و٣٧٣٨ سؤالًا) ثابتة من بيانات طريق النجاح الموثقة،
         وتحديثها بيتم بإصدار جديد للمنصة عشان ما تتلعبش الحلول بالغلط. إدارة المحتوى هنا:
         الإعلانات ودروس المنهج (خصوصًا الترم الثاني عند صدوره) وإحصاءات المنصة الحقيقية،
         وهي للمالك فقط. كورسات الأكاديمية ومسارات البرمجة محتوى مكتوب داخل المنصة ويتحدث بإصدار جديد.

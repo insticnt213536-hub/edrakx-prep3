@@ -14,6 +14,8 @@ export const students = sqliteTable("students", {
   email: text("email").notNull().default(""),
   googleSub: text("google_sub").notNull().default(""),
   googlePicture: text("google_picture").notNull().default(""),
+  avatarBlobKey: text("avatar_blob_key").notNull().default(""),
+  plan: text("plan").notNull().default("FREE"),
   academicYear: text("academic_year").notNull().default("2026/2027"),
   xp: integer("xp").notNull().default(0),
   streak: integer("streak").notNull().default(0),
@@ -301,4 +303,29 @@ export const challengeInvites = sqliteTable("challenge_invites", {
 export const appSettings = sqliteTable("app_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull().default(""),
+});
+
+
+export const teacherPrefs = sqliteTable("teacher_prefs", {
+  studentId: integer("student_id").primaryKey(),
+  teacherName: text("teacher_name").notNull().default("MAARIFA ONE"),
+  specialist: text("specialist").notNull().default("auto"),
+  dialect: text("dialect").notNull().default("مصري"),
+  explainStyle: text("explain_style").notNull().default("خطوة بخطوة بأمثلة"),
+  speed: text("speed").notNull().default("متوسطة"),
+  difficulty: text("difficulty").notNull().default("حسب مستواي"),
+  personality: text("personality").notNull().default("مشجع وصبور"),
+  visual: text("visual").notNull().default("أمثلة وجداول عند الحاجة"),
+  voiceRate: integer("voice_rate").notNull().default(100),
+});
+
+export const aiCourses = sqliteTable("ai_courses", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  studentId: integer("student_id").notNull(),
+  title: text("title").notNull(),
+  subject: text("subject").notNull().default(""),
+  level: text("level").notNull().default(""),
+  goal: text("goal").notNull().default(""),
+  body: text("body").notNull(),
+  createdAt: ts("created_at"),
 });

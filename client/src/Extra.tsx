@@ -5,7 +5,7 @@ import { actionFields } from "./fields";
 import type { Actions } from "../../server/src/actions";
 
 const FIELDS = actionFields<typeof Actions>();
-import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp } from "./lib";
+import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp, AvatarImg } from "./lib";
 import { Icon } from "./icons";
 
 type Boot = ApiResponse<typeof api, "getBootstrap">;
@@ -421,7 +421,7 @@ export function Achievements({ boot }: { boot: Boot }) {
                       : row.rank === 3 ? "bg-[var(--accent-dark)] text-[var(--on-accent)]" : "bg-[var(--surface2)]"}`}>
                       {arNum(row.rank)}
                     </span>
-                    <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={row.avatar} size={24} /></span>
+                    <span className="text-[var(--accent-strong)]" aria-hidden><AvatarImg picture={row.picture} avatar={row.avatar} size={28} /></span>
                     <span className="flex-1 font-bold">{row.displayName}{row.isMe ? " (إنت)" : ""}</span>
                     <span className="text-sm text-[var(--dim)]">مستوى {arNum(row.level)}</span>
                     <span className="flex items-center gap-1 font-black text-[var(--accent-strong)]">
@@ -483,7 +483,7 @@ export function SettingsPage({ boot, onSettings }: {
   boot: Boot;
   onSettings: (s: { fontScale: number; lang: string }) => void;
 }) {
-  const { token, setToken, nav, theme, setTheme } = useApp();
+  const { token, setToken, nav, theme, setTheme, setTerm } = useApp();
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -501,6 +501,7 @@ export function SettingsPage({ boot, onSettings }: {
     }) => api.saveSettings({ token: token ?? undefined, ...v }),
     onSuccess: (_r, v) => {
       onSettings({ fontScale: v.fontScale, lang: v.lang });
+      setTerm(v.term === 2 ? 2 : 1);
       queryClient.invalidateQueries({ queryKey: ["settings"] });
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
       setNotice("اتحفظت إعداداتك.");
@@ -554,7 +555,7 @@ export function SettingsPage({ boot, onSettings }: {
       <div className="card p-4">
         <p className="text-sm font-bold" id="theme-label">وضع المنصة — اختيارك بيتحفظ على جهازك تلقائيًا</p>
         <div className="mt-2 flex gap-2" role="group" aria-labelledby="theme-label">
-          {([["light", "الوضع الفاتح", "sun"], ["dark", "الوضع الداكن", "moon"]] as const).map(([v, label, icon]) => (
+          {([["light", "الوضع النهاري", "sun"], ["dark", "الوضع الليلي", "moon"]] as const).map(([v, label, icon]) => (
             <button key={v} type="button" aria-pressed={theme === v}
               onClick={() => setTheme(v)}
               className={`flex items-center gap-2 rounded-full px-4 py-2 font-black ${theme === v ? "btn-grad" : "chip"}`}>
@@ -587,7 +588,7 @@ export function SettingsPage({ boot, onSettings }: {
           </p>
         </div>
         <div>
-          <p className="text-sm font-bold" id="term-label">الترم الحالي</p>
+          <p className="text-sm font-bold" id="term-label">الترم الحالي — اختيارك بيتحفظ في حسابك ويفضل بعد ما تقفل وتفتح</p>
           <div className="mt-2 flex gap-2" role="group" aria-labelledby="term-label">
             {[1, 2].map((t) => (
               <button key={t} type="button" aria-pressed={s.term === t}

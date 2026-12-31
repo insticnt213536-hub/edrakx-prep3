@@ -25,13 +25,24 @@ export interface AppCtx {
   nav: (r: Route) => void;
   route: Route;
   requireAuth: (next?: Route) => boolean;
+  term: 1 | 2;
+  setTerm: (t: 1 | 2) => void;
 }
 export const Ctx = createContext<AppCtx>({
   theme: "light", setTheme: () => {},
   token: null, setToken: () => {}, nav: () => {}, route: { tab: "home" },
   requireAuth: () => false,
+  term: 1, setTerm: () => {},
 });
 export const useApp = () => useContext(Ctx);
+
+export function AvatarImg({ picture, avatar, size = 26, name = "" }:
+  { picture?: string; avatar: string; size?: number; name?: string }) {
+  if (picture)
+    return <img src={picture} alt={name ? `صورة ${name}` : ""} referrerPolicy="no-referrer"
+      className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />;
+  return <Icon name={avatar} size={size} />;
+}
 
 export const arNum = (n: number) => n.toLocaleString("ar-EG");
 
@@ -306,6 +317,11 @@ export function WrittenGrade({ question, modelAnswer, studentAnswer, subject, on
           <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={result.explanation} /></p>
           <p className="mt-3 text-xs font-black text-[var(--accent-strong)]">الحل النموذجي</p>
           <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={modelAnswer} /></p>
+          <button type="button" className="chip mt-3 px-4 py-2 text-sm font-black text-[var(--accent-strong)]"
+            disabled={grade.isPending}
+            onClick={() => { setError(""); grade.mutate(); }}>
+            {grade.isPending ? "بيقيّم إجابتك الجديدة…" : "عدّلت إجابتي — قيّمها تاني"}
+          </button>
         </>
       ) : (
         <button type="button" className="chip px-4 py-2 text-sm font-black text-[var(--accent-strong)]"

@@ -13,10 +13,21 @@ type Q = Extract<ModelData["items"][number], { type: "question" }>;
 const LETTERS = ["أ", "ب", "ج", "د", "هـ", "و"];
 
 export function ModelsHome({ boot }: { boot: Boot }) {
-  const { nav } = useApp();
+  const { nav, term, setTerm } = useApp();
   const [filter, setFilter] = useState<"all" | "added" | "not">("all");
   const subjects = boot.subjects.filter((s) =>
     filter === "all" ? true : filter === "added" ? s.added : !s.added);
+  if (term === 2) return (
+    <div>
+      <h1 className="text-2xl font-black">النماذج الاسترشادية — الترم الثاني</h1>
+      <div className="mt-4">
+        <Empty icon="models" title="نماذج الترم الثاني لسه منزلتش"
+          hint="النماذج الاسترشادية الرسمية للترم الثاني ما صدرتش لحد دلوقتي، فمش هنعرض نماذج الترم الأول على إنها ترم ثاني. ارجع للترم الأول من الإعدادات أو من الزرار اللي تحت عشان تحل نماذجه."
+          action={<button type="button" className="btn-grad rounded-xl px-5 py-2.5 font-black"
+            onClick={() => setTerm(1)}>ارجع لنماذج الترم الأول</button>} />
+      </div>
+    </div>
+  );
   return (
     <div>
       <div className="hero-grad rounded-3xl px-5 py-6">
@@ -27,8 +38,8 @@ export function ModelsHome({ boot }: { boot: Boot }) {
         <div className="mt-4 flex flex-wrap gap-2 text-sm font-bold">
           <span className="rounded-full on-navy-chip px-3 py-1.5">{arNum(boot.totals.models)} نموذجًا</span>
           <span className="rounded-full on-navy-chip px-3 py-1.5">{arNum(boot.totals.questions)} سؤال</span>
-          <span className="rounded-full on-navy-chip px-3 py-1.5">١٥ لكل مادة أساسية</span>
-          <span className="rounded-full on-navy-chip px-3 py-1.5">١٠ لغير المضافة للمجموع</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">١٨ لكل مادة أساسية (Math للغات ١٧)</span>
+          <span className="rounded-full on-navy-chip px-3 py-1.5">١٥ لغير المضافة للمجموع</span>
           <span className="flex items-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-1.5 font-black text-[var(--on-accent)]">
             <Icon name="image" size={16} /> {arNum(FIGURE_COUNT)} سؤال كان معتمد على رسم وبقى رسمه موجود معاه
           </span>
@@ -74,7 +85,7 @@ export function ModelsHome({ boot }: { boot: Boot }) {
 
       <p className="mt-6 text-xs leading-6 text-[var(--dim)]">
         النماذج دي هي البيانات النصية الموثقة المتاحة من النماذج الاسترشادية الرسمية للعام ٢٠٢٦/٢٠٢٧
-        (١٤٥ نموذجًا و٣٠٠٠ سؤال). الوزارة أعلنت بث نماذج إضافية عبر قناة «مدرستنا ٢»،
+        (١٨٥ نموذجًا و٣٧٣٨ سؤالًا). الوزارة أعلنت بث نماذج إضافية عبر قناة «مدرستنا ٢»،
         وتقدر تتابع أحدث إصداراتها من موقع الوزارة الرسمي:{" "}
         <a className="font-bold text-[var(--accent-strong)] underline" href="https://moe.gov.eg/ar/prep3"
           target="_blank" rel="noreferrer">moe.gov.eg/ar/prep3</a>
@@ -442,18 +453,6 @@ export function ModelSolver({ subjectId, index, mode }: {
                     <div className="rounded-xl bg-[var(--surface2)] px-4 py-3">
                       <p className="text-xs font-black text-[var(--accent-strong)]">الحل النموذجي</p>
                       <p className="mt-1 whitespace-pre-wrap leading-8"><MathText text={q.answer} /></p>
-                      {!q.options && !submitted && (
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold">قيّم إجابتك بصدق:</span>
-                          {([["correct", "صح"], ["partial", "نص صح"], ["wrong", "غلط"]] as const).map(([v, label]) => (
-                            <button key={v} type="button" aria-pressed={a.selfGrade === v}
-                              onClick={() => setAns(q.num, { selfGrade: v })}
-                              className={`rounded-full px-3 py-1.5 text-sm font-bold ${a.selfGrade === v ? "btn-grad" : "chip"}`}>
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
                     </div>
                     ) : null
                   )}

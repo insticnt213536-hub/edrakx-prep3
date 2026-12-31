@@ -4,6 +4,7 @@ import * as schema from "./schema";
 import { CURRICULUM, EXAM_SCHEDULE, FORMULAS } from "./curriculum";
 import { ACADEMY_REGISTRY } from "./academy-registry";
 import modelsDataRaw from "./models-data.json";
+import { ASSESSMENT_BOOKS, ASSESSMENT_PENDING } from "./assessments-data";
 
 /* ---------- النماذج الاسترشادية الرسمية (بيانات طريق النجاح الموثقة) ---------- */
 type ModelItem =
@@ -258,12 +259,19 @@ async function applyCheatPenalty(
   return { points, xp: after?.xp ?? 0 };
 }
 
-function publicStudent(s: Student) {
+async function pictureOf(ctx: Ctx, s: Student): Promise<string> {
+  if (s.avatarBlobKey) {
+    try { return await ctx.blobs.getUrl(s.avatarBlobKey); } catch { /* fall through */ }
+  }
+  return s.googlePicture;
+}
+
+async function publicStudent(ctx: Ctx, s: Student) {
   return {
     id: s.id, username: s.username, displayName: s.displayName, avatar: s.avatar,
-    email: s.email, picture: s.googlePicture,
+    email: s.email, picture: await pictureOf(ctx, s),
     academicYear: s.academicYear, xp: s.xp, level: levelOf(s.xp), streak: s.streak,
-    leaderboardOptIn: s.leaderboardOptIn === 1,
+    leaderboardOptIn: s.leaderboardOptIn === 1, plan: s.plan,
   };
 }
 
@@ -286,9 +294,7 @@ async function googleClientId(ctx: Ctx): Promise<string> {
   const db = ctx.db<typeof schema>();
   const [row] = await db.select().from(schema.appSettings)
     .where(eq(schema.appSettings.key, "google_client_id"));
-  if (row) return row.value.trim();
-  const fromEnv = (process.env.GOOGLE_CLIENT_ID ?? "").trim();
-  return fromEnv || DEFAULT_GOOGLE_CLIENT_ID;
+  return row ? row.value.trim() : DEFAULT_GOOGLE_CLIENT_ID;
 }
 
 interface GoogleProfile { sub: string; email: string; name: string; picture: string }
@@ -350,18 +356,41 @@ async function verifyGoogleCredential(ctx: Ctx, credential: string): Promise<Goo
 }
 
 const AI_DAILY_LIMIT = 40;
+export const PLAN_LIMITS_DEFAULT: Record<string, number> = {
+  FREE: 40, PLUS: 120, EXTRA: 250, PRO: 500,
+};
+async function planDailyLimit(ctx: Ctx, studentId: number): Promise<number> {
+  const db = ctx.db<typeof schema>();
+  const [st] = await db.select({ plan: schema.students.plan }).from(schema.students)
+    .where(eq(schema.students.id, studentId));
+  const plan = (st?.plan ?? "FREE").toUpperCase();
+  const [row] = await db.select().from(schema.appSettings)
+    .where(eq(schema.appSettings.key, `ai_limit_${plan}`));
+  const n = row ? Number(row.value) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : (PLAN_LIMITS_DEFAULT[plan] ?? AI_DAILY_LIMIT);
+}
+async function teacherPrefsOf(ctx: Ctx, studentId: number) {
+  const [row] = await ctx.db<typeof schema>().select().from(schema.teacherPrefs)
+    .where(eq(schema.teacherPrefs.studentId, studentId));
+  return row ?? {
+    studentId, teacherName: "MAARIFA ONE", specialist: "auto", dialect: "مصري",
+    explainStyle: "خطوة بخطوة بأمثلة", speed: "متوسطة", difficulty: "حسب مستواي",
+    personality: "مشجع وصبور", visual: "أمثلة وجداول عند الحاجة", voiceRate: 100,
+  };
+}
 async function checkAiLimit(ctx: Ctx, studentId: number) {
   const db = ctx.db<typeof schema>();
   const today = todayCairo();
   const [row] = await db.select().from(schema.aiUsage)
     .where(and(eq(schema.aiUsage.studentId, studentId), eq(schema.aiUsage.date, today)));
   const count = row?.count ?? 0;
-  if (count >= AI_DAILY_LIMIT)
-    throw new Error(`وصلت لحد استخدام Ma3refa AI النهاردة (${AI_DAILY_LIMIT} مرة). ارجع بكرة، أو كمّل حل النماذج.`);
+  const limit = await planDailyLimit(ctx, studentId);
+  if (count >= limit)
+    throw new Error(`وصلت لحد استخدام الذكاء الاصطناعي النهاردة في باقتك (${limit} مرة). ارجع بكرة، أو كمّل حل النماذج وكتب التقييمات.`);
   if (row) await db.update(schema.aiUsage).set({ count: count + 1 })
     .where(and(eq(schema.aiUsage.studentId, studentId), eq(schema.aiUsage.date, today)));
   else await db.insert(schema.aiUsage).values({ studentId, date: today, count: 1 });
-  return AI_DAILY_LIMIT - count - 1;
+  return limit - count - 1;
 }
 
 const tokenArg = z.string().max(200).optional();
@@ -369,7 +398,7 @@ const studentSchema = z.object({
   id: z.number(), username: z.string(), displayName: z.string(), avatar: z.string(),
   email: z.string(), picture: z.string(),
   academicYear: z.string(), xp: z.number(), level: z.number(), streak: z.number(),
-  leaderboardOptIn: z.boolean(),
+  leaderboardOptIn: z.boolean(), plan: z.string(),
 });
 
 /* تحدي اليوم: سؤال اختيار من متعدد حقيقي من النماذج الرسمية، يتغير كل يوم */
@@ -435,6 +464,7 @@ async function challengeView(ctx: Ctx, challenge: Challenge, meId: number) {
       studentId: p.studentId,
       displayName: s?.displayName ?? "طالب",
       avatar: s?.avatar ?? "bird",
+      picture: s ? await pictureOf(ctx, s) : "",
       isMe: p.studentId === meId,
       finished: p.finishedAt !== null,
       total: p.total, correct: p.correct, scorePct: p.scorePct,
@@ -465,7 +495,7 @@ const challengeSchema = z.object({
   id: z.number(), code: z.string(), subject: z.string(), subjectName: z.string(),
   modelIndex: z.number(), isCreator: z.boolean(),
   participants: z.array(z.object({
-    studentId: z.number(), displayName: z.string(), avatar: z.string(),
+    studentId: z.number(), displayName: z.string(), avatar: z.string(), picture: z.string(),
     isMe: z.boolean(), finished: z.boolean(),
     total: z.number(), correct: z.number(), scorePct: z.number(),
   })),
@@ -509,7 +539,7 @@ export const Actions = {
         weekAttempts: z.number(), weekAvg: z.number(), focusMinutes: z.number(),
         academyDone: z.number(), certificates: z.number(),
       }).nullable(),
-      leaderboard: z.array(z.object({ displayName: z.string(), avatar: z.string(), xp: z.number(), level: z.number() })),
+      leaderboard: z.array(z.object({ displayName: z.string(), avatar: z.string(), picture: z.string(), xp: z.number(), level: z.number() })),
     }),
     async handler(ctx, args) {
       const db = ctx.db<typeof schema>();
@@ -626,12 +656,13 @@ export const Actions = {
           modelIndex: daily.modelIndex, num: daily.num, text: daily.text,
           options: daily.options, done: dailyDone,
         } : null,
-        student: student ? publicStudent(student) : null,
+        student: student ? await publicStudent(ctx, student) : null,
         isOwner: ctx.viewer?.isOwner === true,
         dashboard,
-        leaderboard: leaders.map((s) => ({
-          displayName: s.displayName, avatar: s.avatar, xp: s.xp, level: levelOf(s.xp),
-        })),
+        leaderboard: await Promise.all(leaders.map(async (s) => ({
+          displayName: s.displayName, avatar: s.avatar, picture: await pictureOf(ctx, s),
+          xp: s.xp, level: levelOf(s.xp),
+        }))),
       };
     },
   }),
@@ -669,7 +700,7 @@ export const Actions = {
         token, studentId: student.id, expiresAt: Date.now() + SESSION_MS,
       });
       ctx.invalidateQueries();
-      return { token, recoveryCode, student: publicStudent(student) };
+      return { token, recoveryCode, student: await publicStudent(ctx, student) };
     },
   }),
 
@@ -689,7 +720,7 @@ export const Actions = {
       });
       const fresh = await touchStreak(ctx, student);
       ctx.invalidateQueries();
-      return { token, student: publicStudent(fresh) };
+      return { token, student: await publicStudent(ctx, fresh) };
     },
   }),
 
@@ -757,7 +788,7 @@ export const Actions = {
       });
       const fresh = await touchStreak(ctx, student);
       ctx.invalidateQueries();
-      return { token, student: publicStudent(fresh), isNew };
+      return { token, student: await publicStudent(ctx, fresh), isNew };
     },
   }),
 
@@ -821,6 +852,7 @@ export const Actions = {
       avatar: z.string().max(8),
       academicYear: z.string().max(20),
       leaderboardOptIn: z.boolean(),
+      plan: z.string().max(10).default("FREE"),
     }),
     response: z.object({ student: studentSchema }),
     async handler(ctx, args) {
@@ -832,7 +864,7 @@ export const Actions = {
         leaderboardOptIn: args.leaderboardOptIn ? 1 : 0,
       }).where(eq(schema.students.id, student.id)).returning();
       ctx.invalidateQueries();
-      return { student: publicStudent(updated ?? student) };
+      return { student: await publicStudent(ctx, updated ?? student) };
     },
   }),
 
@@ -1016,7 +1048,7 @@ export const Actions = {
     request: z.object({ token: tokenArg }),
     response: z.object({
       rows: z.array(z.object({
-        rank: z.number(), displayName: z.string(), avatar: z.string(),
+        rank: z.number(), displayName: z.string(), avatar: z.string(), picture: z.string(),
         xp: z.number(), level: z.number(), isMe: z.boolean(),
       })),
       myRank: z.number(), myXp: z.number(), optedIn: z.boolean(), totalStudents: z.number(),
@@ -1033,10 +1065,11 @@ export const Actions = {
       const leaders = await db.select().from(schema.students)
         .where(eq(schema.students.leaderboardOptIn, 1))
         .orderBy(desc(schema.students.xp), asc(schema.students.id)).limit(50);
-      const rows = leaders.map((s, i) => ({
+      const rows = await Promise.all(leaders.map(async (s, i) => ({
         rank: i + 1, displayName: s.displayName, avatar: s.avatar,
+        picture: await pictureOf(ctx, s),
         xp: s.xp, level: levelOf(s.xp), isMe: me?.id === s.id,
-      }));
+      })));
       let penalties: typeof schema.cheatPenalties.$inferSelect[] = [];
       if (me) penalties = await db.select().from(schema.cheatPenalties)
         .where(eq(schema.cheatPenalties.studentId, me.id))
@@ -1539,6 +1572,7 @@ export const Actions = {
       message: z.string().trim().min(1).max(4000),
       subject: z.string().max(80).default(""),
       style: z.enum(["masri", "fusha"]).default("masri"),
+      term: z.number().int().min(1).max(2).default(1),
       image: z.object({ dataBase64: z.string().max(8_000_000), mimeType: z.string().max(50) }).optional(),
     }),
     response: z.object({ reply: z.string(), remaining: z.number() }),
@@ -1546,7 +1580,7 @@ export const Actions = {
       const student = await authStudent(ctx, args.token);
       const remaining = await checkAiLimit(ctx, student.id);
       const modeGuide: Record<string, string> = {
-        teacher: "اشرح الدرس أو الفكرة من الصفر خطوة بخطوة، بأمثلة من الحياة، وبعد الشرح اسأل سؤال فهم واحد قصير.",
+        teacher: "أنت مدرسه الشخصي. رد على أي رسالة يكتبها الطالب مهما كانت: لو طلب شرح درس اشرحه من الصفر بعناوين وخطوات وأمثلة محلولة وغلطات شائعة، ولو طلب مسألة حلها معاه خطوة بخطوة واشرح ليه كل خطوة، ولو كمل كلامه على شرح فات كمل من حيث وقفت في المحادثة. الشرح يكون كاملًا بطول ما يحتاجه الموضوع، مش ردًا قصيرًا جاهزًا، وفي الآخر اسأله سؤال متابعة واحد يتأكد إنه فهم.",
         solver: "حل المسألة خطوة بخطوة واشرح ليه كل خطوة لازمة، وفي الآخر اكتب الإجابة النهائية بوضوح. لو في طريقة حل تانية مختصرة اذكرها باختصار.",
         explain: "اشرح الفكرة بطريقة مختلفة تمامًا وبمثال بسيط جدًا كأنك بتكلم صاحبك، من غير مصطلحات معقدة.",
         revision: "اعمل ملخص مراجعة سريع: أهم النقاط، القوانين أو القواعد، وأكتر غلطات شائعة، في نقاط قصيرة.",
@@ -1563,20 +1597,38 @@ export const Actions = {
         projects: "أنت مساعد مشروعات: ساعد الطالب يخطط مشروعه خطوة بخطوة: الفكرة، الأدوات، تقسيم المهام، وأول خطوة عملية يعملها النهاردة، وراجع أي كود أو وصف يبعته.",
         coding: "أنت مدرس برمجة للمبتدئين: اشرح الكود سطرًا بسطر، اكتشف الأخطاء واشرح رسائل الخطأ، اقترح تحسينًا واحدًا، وادّي تمرينًا صغيرًا في الآخر. الكود نفسه بالإنجليزية والشرح بالعربية.",
       };
+      const prefs = await teacherPrefsOf(ctx, student.id);
       const system = [
-        "أنت Ma3refa AI، مدرس ذكي لطلاب الصف الثالث الإعدادي في مصر، منهج 2026/2027.",
+        `أنت ${prefs.teacherName}، المدرس الرئيسي MAARIFA ONE في منصة مَعْرِفَة، مدرس ذكاء اصطناعي لطلاب الصف الثالث الإعدادي في مصر، منهج 2026/2027. ما فيش مدرسين بشر في المنصة.`,
+        prefs.specialist === "auto"
+          ? "حدّد مادة سؤال الطالب تلقائيًا واشرح بأسلوب المدرس المتخصص فيها (رياضيات، عربي، إنجليزي، علوم، فيزياء، كيمياء، أحياء، تاريخ، جغرافيا، برمجة، علوم حاسب، هندسة، أعمال، لغات)، وقول في أول ردك باختصار أنت بتشرح بصفتك مدرس أي مادة لو السؤال جديد."
+          : `الطالب اختارك مدرسًا متخصصًا في: ${prefs.specialist}. اشرح بمعرفة وأسلوب متخصص في المادة دي، ولو سأل في مادة تانية جاوبه وحوّله بلطف للمدرس المتخصص فيها.`,
+        `تفضيلات الطالب: اللهجة ${prefs.dialect}، أسلوب الشرح ${prefs.explainStyle}، سرعة الشرح ${prefs.speed}، مستوى الصعوبة ${prefs.difficulty}، شخصية التدريس ${prefs.personality}، الشرح البصري: ${prefs.visual}.`,
+        "تابع تقدم الطالب من سياق المحادثة: حدّد نقاط ضعفه، ورشّح له درسًا أو تدريبًا مناسبًا، وكيّف الشرح حسب فهمه. ردودك مناسبة لسن طالب إعدادي، ومن غير محتوى ضار، ولو مش متأكد قول كده من غير اختراع مصادر.",
         args.style === "masri" ? "اتكلم بالعربية المصرية البسيطة." : "تحدث بالعربية الفصحى المبسطة.",
         modeGuide[args.mode] ?? "",
         args.subject ? `المادة: ${args.subject}.` : "",
+        args.term === 2
+          ? "الطالب اختار الترم الثاني. كتب ودروس الترم الثاني الرسمية لم تُؤكَّد بعد على مكتبة الوزارة حتى 31 ديسمبر 2026، فاشرح المفاهيم العامة من غير ما تدّعي إنها منهج ترم ثانٍ مؤكد أو تذكر أرقام صفحات."
+          : "الطالب في الترم الأول، فاشرح من منهج الترم الأول للصف الثالث الإعدادي 2026/2027.",
         "لا تخترع مراجع أو أرقام صفحات أو إعلانات رسمية. لو مش متأكد من معلومة قول إنك مش متأكد واقترح يراجع كتاب المدرسة.",
-        "خليك مشجع ومختصر على قد السؤال، واستخدم عناوين ونقاط عند الحاجة.",
+        "خليك مشجعًا وصبورًا زي مدرس حقيقي في حصة. ما تختصرش الشرح في سطرين: ادّي الشرح الكامل اللي يحتاجه السؤال، منظمًا بعناوين وخطوات مرقمة وأمثلة، ولو الطالب تايه ابدأ من الأساسيات.",
         "ممنوع استخدام الإيموجي نهائيًا في الرد.",
       ].join("\n");
       const images = args.image && (args.image.mimeType === "image/jpeg" || args.image.mimeType === "image/png")
         ? [{ dataBase64: args.image.dataBase64, mimeType: args.image.mimeType as "image/jpeg" | "image/png" }]
         : undefined;
       if (args.image && !images) throw new Error("الصورة لازم تكون JPG أو PNG.");
-      const reply = await ctx.inference.complete(args.message, {
+      const db0 = ctx.db<typeof schema>();
+      const history = (await db0.select().from(schema.aiMessages)
+        .where(eq(schema.aiMessages.studentId, student.id))
+        .orderBy(desc(schema.aiMessages.id)).limit(12)).reverse();
+      const transcript = history.length
+        ? "المحادثة السابقة بينك وبين الطالب (كمل عليها وافهم رسالته الجديدة في سياقها):\n" +
+          history.map((m) => `${m.role === "user" ? "الطالب" : "المدرس"}: ${m.body.slice(0, 1500)}`).join("\n") +
+          "\n\nرسالة الطالب الجديدة:\n"
+        : "";
+      const reply = await ctx.inference.complete(transcript + args.message, {
         schema: z.string(), system, images, timeout_secs: 120,
       });
       const cleanReply = reply.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/ {2,}/g, " ");
@@ -2478,7 +2530,7 @@ export const Actions = {
       ]);
       return {
         json: JSON.stringify({
-          student: publicStudent(student), attempts, mistakes, tasks, notes,
+          student: await publicStudent(ctx, student), attempts, mistakes, tasks, notes,
           flashcards: cards, bookmarks, focusSessions: focus, academyProgress: academy,
         }, null, 2),
       };
@@ -2847,7 +2899,7 @@ export const Actions = {
     request: z.object({ token: tokenArg, query: z.string().trim().min(2).max(60) }),
     response: z.object({ students: z.array(z.object({
       id: z.number(), displayName: z.string(), username: z.string(), avatar: z.string(),
-      relation: z.string(),
+      picture: z.string(), relation: z.string(),
     })) }),
     async handler(ctx, args) {
       const me = await authStudent(ctx, args.token);
@@ -2855,18 +2907,19 @@ export const Actions = {
       const all = await db.select().from(schema.students);
       const rels = await db.select().from(schema.friendships);
       const q = args.query.toLowerCase();
-      return { students: all
+      return { students: await Promise.all(all
         .filter((s) => s.id !== me.id &&
           (s.displayName.toLowerCase().includes(q) || s.username.toLowerCase().includes(q)))
         .slice(0, 20)
-        .map((s) => {
+        .map(async (s) => {
           const rel = rels.find((r) =>
             (r.requesterId === me.id && r.addresseeId === s.id) ||
             (r.requesterId === s.id && r.addresseeId === me.id));
           return { id: s.id, displayName: s.displayName, username: s.username, avatar: s.avatar,
+            picture: await pictureOf(ctx, s),
             relation: !rel ? "none" : rel.status === "accepted" ? "friend"
               : rel.requesterId === me.id ? "sent" : "incoming" };
-        }) };
+        })) };
     },
   }),
 
@@ -2937,8 +2990,8 @@ export const Actions = {
     description: "قائمة أصدقائك وطلبات الصداقة اللي بعتّها ولسه ما اتردش عليها.",
     request: z.object({ token: tokenArg }),
     response: z.object({
-      friends: z.array(z.object({ id: z.number(), displayName: z.string(), username: z.string(), avatar: z.string(), xp: z.number() })),
-      sentPending: z.array(z.object({ id: z.number(), displayName: z.string(), username: z.string(), avatar: z.string() })),
+      friends: z.array(z.object({ id: z.number(), displayName: z.string(), username: z.string(), avatar: z.string(), picture: z.string(), xp: z.number() })),
+      sentPending: z.array(z.object({ id: z.number(), displayName: z.string(), username: z.string(), avatar: z.string(), picture: z.string() })),
     }),
     async handler(ctx, args) {
       const me = await authStudent(ctx, args.token);
@@ -2946,16 +2999,16 @@ export const Actions = {
       const rels = await db.select().from(schema.friendships);
       const all = await db.select().from(schema.students);
       const byId = (id: number) => all.find((s) => s.id === id);
-      const friends = rels
+      const friends = await Promise.all(rels
         .filter((r) => r.status === "accepted" && (r.requesterId === me.id || r.addresseeId === me.id))
         .map((r) => byId(r.requesterId === me.id ? r.addresseeId : r.requesterId))
         .filter((s): s is Student => !!s)
-        .map((s) => ({ id: s.id, displayName: s.displayName, username: s.username, avatar: s.avatar, xp: s.xp }));
-      const sentPending = rels
+        .map(async (s) => ({ id: s.id, displayName: s.displayName, username: s.username, avatar: s.avatar, picture: await pictureOf(ctx, s), xp: s.xp })));
+      const sentPending = await Promise.all(rels
         .filter((r) => r.status === "pending" && r.requesterId === me.id)
         .map((r) => byId(r.addresseeId))
         .filter((s): s is Student => !!s)
-        .map((s) => ({ id: s.id, displayName: s.displayName, username: s.username, avatar: s.avatar }));
+        .map(async (s) => ({ id: s.id, displayName: s.displayName, username: s.username, avatar: s.avatar, picture: await pictureOf(ctx, s) })));
       return { friends, sentPending };
     },
   }),
@@ -2997,10 +3050,10 @@ export const Actions = {
     response: z.object({
       pendingCount: z.number(),
       friendRequests: z.array(z.object({
-        id: z.number(), fromName: z.string(), fromUsername: z.string(), avatar: z.string(),
+        id: z.number(), fromName: z.string(), fromUsername: z.string(), avatar: z.string(), picture: z.string(),
       })),
       challengeInvites: z.array(z.object({
-        id: z.number(), challengeId: z.number(), fromName: z.string(), avatar: z.string(),
+        id: z.number(), challengeId: z.number(), fromName: z.string(), avatar: z.string(), picture: z.string(),
         subjectName: z.string(), modelIndex: z.number(), maxPlayers: z.number(),
         timeLimitMinutes: z.number(), code: z.string(),
       })),
@@ -3026,6 +3079,7 @@ export const Actions = {
           id: inv.id, challengeId: ch.id,
           fromName: byId(inv.fromId)?.displayName ?? "طالب",
           avatar: byId(inv.fromId)?.avatar ?? "bird",
+          picture: byId(inv.fromId) ? await pictureOf(ctx, byId(inv.fromId) as Student) : "",
           subjectName: MODELS.subjects.find((s) => s.id === ch.subject)?.name ?? ch.subject,
           modelIndex: ch.modelIndex, maxPlayers: ch.maxPlayers,
           timeLimitMinutes: ch.timeLimitMinutes, code: ch.code,
@@ -3033,11 +3087,12 @@ export const Actions = {
       }
       return {
         pendingCount: reqs.length + challengeInvites.length,
-        friendRequests: reqs.map((r) => ({
+        friendRequests: await Promise.all(reqs.map(async (r) => ({
           id: r.id, fromName: byId(r.requesterId)?.displayName ?? "طالب",
           fromUsername: byId(r.requesterId)?.username ?? "",
           avatar: byId(r.requesterId)?.avatar ?? "bird",
-        })),
+          picture: byId(r.requesterId) ? await pictureOf(ctx, byId(r.requesterId) as Student) : "",
+        }))),
         challengeInvites,
       };
     },
@@ -3079,6 +3134,398 @@ export const Actions = {
     },
   }),
 
+
+  /* ---------- كتب التقييمات ---------- */
+  getAssessments: defineAction({
+    description: "كتب الأداءات والتقييمات الرسمية بأسئلتها المكتوبة نصيًا حسب ترم الطالب، من غير الإجابات النموذجية للمكتوب.",
+    request: z.object({ token: tokenArg, term: z.number().int().min(1).max(2).default(1) }),
+    response: z.object({
+      term: z.number(),
+      books: z.array(z.object({
+        subjectId: z.string(), name: z.string(), icon: z.string(), color: z.string(),
+        officialUrl: z.string(),
+        questions: z.array(z.object({
+          id: z.string(), lesson: z.string(), text: z.string(),
+          options: z.array(z.string()).nullable(), solved: z.boolean(),
+        })),
+      })),
+      pending: z.array(z.object({
+        subjectId: z.string(), name: z.string(), icon: z.string(), color: z.string(),
+      })),
+    }),
+    async handler(ctx, args) {
+      if (args.term === 2) return { term: 2, books: [], pending: [] };
+      let solvedRefs = new Set<string>();
+      if (args.token) {
+        try {
+          const me = await authStudent(ctx, args.token);
+          const rows = await ctx.db<typeof schema>().select({ ref: schema.xpLedger.ref })
+            .from(schema.xpLedger)
+            .where(and(eq(schema.xpLedger.studentId, me.id),
+              eq(schema.xpLedger.source, "assessment")));
+          solvedRefs = new Set(rows.map((r) => r.ref));
+        } catch { /* ضيف */ }
+      }
+      return {
+        term: 1,
+        books: ASSESSMENT_BOOKS.map((b) => ({
+          subjectId: b.subjectId, name: b.name, icon: b.icon, color: b.color,
+          officialUrl: b.officialUrl,
+          questions: b.questions.map((q) => ({
+            id: q.id, lesson: q.lesson, text: q.text, options: q.options,
+            solved: solvedRefs.has(q.id),
+          })),
+        })),
+        pending: ASSESSMENT_PENDING,
+      };
+    },
+  }),
+
+  submitAssessmentAnswer: defineAction({
+    description: "تسليم إجابة سؤال من كتب التقييمات: الاختياري يتصحح فورًا، والمكتوب يقيّمه الذكاء الاصطناعي صح/نص ونص/غلط مع شرح، والنقاط مرة واحدة بس للصح.",
+    request: z.object({
+      token: tokenArg, questionId: z.string().trim().min(1).max(40),
+      chosen: z.number().int().min(-1).max(5).default(-1),
+      written: z.string().trim().max(3000).default(""),
+    }),
+    response: z.object({
+      verdict: z.enum(["correct", "partial", "wrong"]),
+      explanation: z.string(), modelAnswer: z.string(),
+      correctIndex: z.number(), xpEarned: z.number(), remaining: z.number(),
+    }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const book = ASSESSMENT_BOOKS.find((b) => b.questions.some((q) => q.id === args.questionId));
+      const q = book?.questions.find((x) => x.id === args.questionId);
+      if (!book || !q) throw new Error("السؤال مش موجود في كتب التقييمات.");
+      if (q.options) {
+        if (args.chosen < 0) throw new Error("اختار إجابة الأول.");
+        const correct = args.chosen === q.correct;
+        const xpEarned = correct
+          ? await awardXp(ctx, student.id, "assessment", q.id, 5) : 0;
+        ctx.invalidateQueries();
+        return {
+          verdict: correct ? "correct" as const : "wrong" as const,
+          explanation: q.explanation, modelAnswer: q.modelAnswer,
+          correctIndex: q.correct, xpEarned, remaining: -1,
+        };
+      }
+      if (!args.written) throw new Error("اكتب إجابتك الأول.");
+      const remaining = await checkAiLimit(ctx, student.id);
+      const result = await ctx.inference.complete(
+        `قيّم إجابة طالب ثالثة إعدادي في مادة ${book.name} على سؤال من كتاب الأداءات والتقييمات الرسمي.\n` +
+        `السؤال: ${q.text}\nالإجابة النموذجية: ${q.modelAnswer}\nإجابة الطالب: ${args.written}\n` +
+        `الحكم: correct لو صحيحة ومكتملة في جوهرها حتى لو الصياغة مختلفة، partial لو فيها جزء صح وجزء ناقص أو غلط (نص ونص)، wrong لو غلط أو بره المطلوب. ` +
+        `وفي explanation قوله إيه الصح وإيه الناقص أو الغلط في إجابته هو، ولو غلط أو ناقص اشرح الإجابة الصح خطوة بخطوة بالمصرية البسيطة لحد ما يفهم، من غير إيموجي.`,
+        { schema: z.object({
+            verdict: z.enum(["correct", "partial", "wrong"]), explanation: z.string(),
+          }), timeout_secs: 120 });
+      const xpEarned = result.verdict === "correct"
+        ? await awardXp(ctx, student.id, "assessment", q.id, 5) : 0;
+      ctx.invalidateQueries();
+      return {
+        verdict: result.verdict, explanation: result.explanation,
+        modelAnswer: q.modelAnswer, correctIndex: -1, xpEarned, remaining,
+      };
+    },
+  }),
+
+  /* ---------- صورة البروفايل ---------- */
+  setProfilePicture: defineAction({
+    description: "رفع أو تغيير صورة بروفايل الطالب من جهازه؛ بتتحفظ مع حسابه على السيرفر وتظهر في الترتيب والتحديات والأصدقاء.",
+    request: z.object({
+      token: tokenArg,
+      image: z.object({ dataBase64: z.string().max(3_000_000), mimeType: z.string().max(50) }),
+    }),
+    response: z.object({ picture: z.string() }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      if (!["image/jpeg", "image/png", "image/webp"].includes(args.image.mimeType))
+        throw new Error("الملف ده مش صورة. اختار صورة JPG أو PNG أو WebP.");
+      const bytes = Uint8Array.from(atob(args.image.dataBase64), (c) => c.charCodeAt(0));
+      if (bytes.length === 0 || bytes.length > 2_000_000)
+        throw new Error("الصورة كبيرة أو فاضية. اختار صورة أصغر من 2 ميجا.");
+      const key = `avatars/${student.id}-${Date.now()}`;
+      await ctx.blobs.put(key, bytes, { contentType: args.image.mimeType });
+      if (student.avatarBlobKey)
+        await ctx.blobs.delete(student.avatarBlobKey).catch(() => undefined);
+      await ctx.db<typeof schema>().update(schema.students)
+        .set({ avatarBlobKey: key }).where(eq(schema.students.id, student.id));
+      ctx.invalidateQueries();
+      return { picture: await ctx.blobs.getUrl(key) };
+    },
+  }),
+
+  removeProfilePicture: defineAction({
+    description: "حذف صورة بروفايل الطالب والرجوع للأفاتار الافتراضي.",
+    request: z.object({ token: tokenArg }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      if (student.avatarBlobKey)
+        await ctx.blobs.delete(student.avatarBlobKey).catch(() => undefined);
+      await ctx.db<typeof schema>().update(schema.students)
+        .set({ avatarBlobKey: "" }).where(eq(schema.students.id, student.id));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+
+  /* ---------- منظومة MAARIFA AI: تخصيص المدرس والكورسات والذاكرة والباقات ---------- */
+  getTeacherPrefs: defineAction({
+    description: "تفضيلات المدرس الشخصي المحفوظة للطالب وباقته الحالية وحد استخدام الذكاء الاصطناعي اليومي.",
+    request: z.object({ token: tokenArg }),
+    response: z.object({
+      teacherName: z.string(), specialist: z.string(), dialect: z.string(),
+      explainStyle: z.string(), speed: z.string(), difficulty: z.string(),
+      personality: z.string(), visual: z.string(), voiceRate: z.number(),
+      plan: z.string(), dailyLimit: z.number(),
+    }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const prefs = await teacherPrefsOf(ctx, student.id);
+      return { ...prefs, plan: student.plan, dailyLimit: await planDailyLimit(ctx, student.id) };
+    },
+  }),
+
+  saveTeacherPrefs: defineAction({
+    description: "حفظ تخصيص المدرس الشخصي: الاسم والمدرس المتخصص واللهجة وأسلوب وسرعة الشرح والصعوبة والشخصية والصوت.",
+    request: z.object({
+      token: tokenArg,
+      teacherName: z.string().trim().min(1).max(40),
+      specialist: z.string().trim().min(1).max(40),
+      dialect: z.string().trim().min(1).max(30),
+      explainStyle: z.string().trim().min(1).max(60),
+      speed: z.string().trim().min(1).max(30),
+      difficulty: z.string().trim().min(1).max(40),
+      personality: z.string().trim().min(1).max(60),
+      visual: z.string().trim().min(1).max(60),
+      voiceRate: z.number().int().min(60).max(140),
+    }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const { token: _t, ...v } = args;
+      const db = ctx.db<typeof schema>();
+      const [existing] = await db.select().from(schema.teacherPrefs)
+        .where(eq(schema.teacherPrefs.studentId, student.id));
+      if (existing) await db.update(schema.teacherPrefs).set(v)
+        .where(eq(schema.teacherPrefs.studentId, student.id));
+      else await db.insert(schema.teacherPrefs).values({ studentId: student.id, ...v });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  generateCourse: defineAction({
+    description: "مولّد كورسات بالذكاء الاصطناعي: هيكل ووحدات ودروس وشرح وتدريبات واختبار ومراجعة، ويتحفظ الكورس في حساب الطالب.",
+    request: z.object({
+      token: tokenArg, subject: z.string().trim().min(1).max(80),
+      level: z.string().trim().max(60).default("ثالثة إعدادي"),
+      goal: z.string().trim().max(200).default(""),
+      language: z.string().trim().max(40).default("العربية"),
+      difficulty: z.string().trim().max(40).default("متوسطة"),
+    }),
+    response: z.object({ id: z.number(), title: z.string(), body: z.string(), remaining: z.number() }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const remaining = await checkAiLimit(ctx, student.id);
+      const body = await ctx.inference.complete(
+        `اعمل كورسًا تعليميًا كاملًا بالذكاء الاصطناعي. المادة: ${args.subject}. المستوى: ${args.level}. الهدف: ${args.goal || "إتقان المادة"}. اللغة: ${args.language}. الصعوبة: ${args.difficulty}. ` +
+        `المخرجات منظمة بعناوين: اسم الكورس، أهداف التعلم، هيكل الوحدات والدروس بالترتيب، شرح مختصر لكل درس مع مثال، تدريبات تفاعلية بعد كل وحدة من غير حلول فورية في نفس السطر (الحلول في آخر الكورس)، مواد مراجعة وملخص، وتقييم نهائي. ما تخترعش مراجع أو روابط.`,
+        { schema: z.string(), timeout_secs: 180 });
+      const title = `كورس ${args.subject} — ${args.level}`;
+      const [row] = await ctx.db<typeof schema>().insert(schema.aiCourses).values({
+        studentId: student.id, title, subject: args.subject,
+        level: args.level, goal: args.goal, body: body.slice(0, 30000),
+      }).returning({ id: schema.aiCourses.id });
+      ctx.invalidateQueries();
+      return { id: row?.id ?? 0, title, body, remaining };
+    },
+  }),
+
+  listCourses: defineAction({
+    description: "كورسات الطالب المولّدة بالذكاء الاصطناعي المحفوظة في حسابه.",
+    request: z.object({ token: tokenArg }),
+    response: z.object({ courses: z.array(z.object({
+      id: z.number(), title: z.string(), subject: z.string(),
+      level: z.string(), goal: z.string(), body: z.string(),
+    })) }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const rows = await ctx.db<typeof schema>().select().from(schema.aiCourses)
+        .where(eq(schema.aiCourses.studentId, student.id))
+        .orderBy(desc(schema.aiCourses.id)).limit(30);
+      return { courses: rows.map((r) => ({
+        id: r.id, title: r.title, subject: r.subject, level: r.level, goal: r.goal, body: r.body,
+      })) };
+    },
+  }),
+
+  deleteCourse: defineAction({
+    description: "حذف كورس مولّد من حساب الطالب.",
+    request: z.object({ token: tokenArg, id: z.number().int() }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      await ctx.db<typeof schema>().delete(schema.aiCourses)
+        .where(and(eq(schema.aiCourses.id, args.id),
+          eq(schema.aiCourses.studentId, student.id)));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  analyzeDocument: defineAction({
+    description: "تحليل مستند تعليمي يرفعه الطالب (نص أو صورة) وتحويله لدرس منظم وملخص وبنك أسئلة وبطاقات وخريطة ذهنية وخطة مراجعة.",
+    request: z.object({
+      token: tokenArg,
+      kind: z.enum(["lesson", "summary", "questions", "flashcards", "mindmap", "plan"]),
+      text: z.string().trim().max(20000).default(""),
+      image: z.object({ dataBase64: z.string().max(8_000_000), mimeType: z.string().max(50) }).optional(),
+    }),
+    response: z.object({ result: z.string(), remaining: z.number() }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      if (!args.text && !args.image)
+        throw new Error("ارفع ملفًا نصيًا أو صورة، أو الصق نص المستند.");
+      const remaining = await checkAiLimit(ctx, student.id);
+      const what = {
+        lesson: "درسًا منظمًا بعناوين وشرح وأمثلة وتدريبات",
+        summary: "ملخصًا مركزًا بأهم النقاط والتعريفات",
+        questions: "بنك أسئلة متنوعة (اختياري وصح وغلط ومكتوب) مع الحلول في الآخر",
+        flashcards: "بطاقات تعليمية (وجه وظهر) جاهزة للحفظ",
+        mindmap: "خريطة ذهنية نصية بفروع رئيسية وفرعية",
+        plan: "خطة مراجعة ومسار تعلم بالأيام",
+      }[args.kind];
+      const images = args.image && (args.image.mimeType === "image/jpeg" || args.image.mimeType === "image/png")
+        ? [{ dataBase64: args.image.dataBase64, mimeType: args.image.mimeType as "image/jpeg" | "image/png" }]
+        : undefined;
+      if (args.image && !images) throw new Error("الصورة لازم تكون JPG أو PNG.");
+      const result = await ctx.inference.complete(
+        `حوّل المستند التعليمي اللي الطالب رفعه إلى ${what}. اعتمد على محتوى المستند نفسه بس، وما تخترعش معلومات من بره، ولو جزء مش واضح قول كده.` +
+        (args.text ? `\n\nنص المستند:\n${args.text}` : "\nالمستند في الصورة المرفقة."),
+        { schema: z.string(), images, timeout_secs: 180 });
+      ctx.invalidateQueries();
+      return { result, remaining };
+    },
+  }),
+
+  getMemory: defineAction({
+    description: "ذاكرة معرفة الطالب: تفضيلاته وباقته وعدد محادثاته وكورساته، يقدر يشوفها ويعدّلها ويمسحها.",
+    request: z.object({ token: tokenArg }),
+    response: z.object({
+      plan: z.string(), xp: z.number(), streak: z.number(),
+      aiMessages: z.number(), courses: z.number(), attempts: z.number(),
+      teacherName: z.string(), specialist: z.string(), dialect: z.string(),
+    }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const msgs = await db.select({ id: schema.aiMessages.id }).from(schema.aiMessages)
+        .where(eq(schema.aiMessages.studentId, student.id));
+      const courses = await db.select({ id: schema.aiCourses.id }).from(schema.aiCourses)
+        .where(eq(schema.aiCourses.studentId, student.id));
+      const attempts = await db.select({ id: schema.attempts.id }).from(schema.attempts)
+        .where(eq(schema.attempts.studentId, student.id));
+      const prefs = await teacherPrefsOf(ctx, student.id);
+      return {
+        plan: student.plan, xp: student.xp, streak: student.streak,
+        aiMessages: msgs.length, courses: courses.length, attempts: attempts.length,
+        teacherName: prefs.teacherName, specialist: prefs.specialist, dialect: prefs.dialect,
+      };
+    },
+  }),
+
+  clearMemory: defineAction({
+    description: "مسح ذاكرة الطالب: محادثات الذكاء الاصطناعي وتفضيلات المدرس، من غير مسح حسابه أو نقاطه أو نتائجه.",
+    request: z.object({ token: tokenArg }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      const student = await authStudent(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      await db.delete(schema.aiMessages).where(eq(schema.aiMessages.studentId, student.id));
+      await db.delete(schema.teacherPrefs).where(eq(schema.teacherPrefs.studentId, student.id));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  adminAiPanel: defineAction({
+    description: "لوحة إدارة الذكاء الاصطناعي: حدود باقات FREE وPLUS وEXTRA وPRO، واستخدام اليوم، وعدد الطلاب في كل باقة (للإدارة بس).",
+    request: z.object({}),
+    response: z.object({
+      limits: z.array(z.object({ plan: z.string(), dailyLimit: z.number(), students: z.number() })),
+      usageToday: z.number(), messagesTotal: z.number(), coursesTotal: z.number(),
+    }),
+    async handler(ctx) {
+      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+      const db = ctx.db<typeof schema>();
+      const students = await db.select({ plan: schema.students.plan }).from(schema.students);
+      const limits = [];
+      for (const plan of ["FREE", "PLUS", "EXTRA", "PRO"]) {
+        const [row] = await db.select().from(schema.appSettings)
+          .where(eq(schema.appSettings.key, `ai_limit_${plan}`));
+        limits.push({
+          plan,
+          dailyLimit: row && Number(row.value) > 0 ? Number(row.value) : (PLAN_LIMITS_DEFAULT[plan] ?? 40),
+          students: students.filter((s) => s.plan === plan).length,
+        });
+      }
+      const usage = await db.select().from(schema.aiUsage)
+        .where(eq(schema.aiUsage.date, todayCairo()));
+      const msgs = await db.select({ id: schema.aiMessages.id }).from(schema.aiMessages);
+      const courses = await db.select({ id: schema.aiCourses.id }).from(schema.aiCourses);
+      return {
+        limits,
+        usageToday: usage.reduce((n, r) => n + r.count, 0),
+        messagesTotal: msgs.length, coursesTotal: courses.length,
+      };
+    },
+  }),
+
+  adminSetPlanLimit: defineAction({
+    description: "ضبط حد استخدام الذكاء الاصطناعي اليومي لباقة من لوحة التحكم (للإدارة بس).",
+    request: z.object({
+      plan: z.enum(["FREE", "PLUS", "EXTRA", "PRO"]),
+      dailyLimit: z.number().int().min(1).max(5000),
+    }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+      const db = ctx.db<typeof schema>();
+      const key = `ai_limit_${args.plan}`;
+      const [row] = await db.select().from(schema.appSettings)
+        .where(eq(schema.appSettings.key, key));
+      if (row) await db.update(schema.appSettings).set({ value: String(args.dailyLimit) })
+        .where(eq(schema.appSettings.key, key));
+      else await db.insert(schema.appSettings).values({ key, value: String(args.dailyLimit) });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  adminSetStudentPlan: defineAction({
+    description: "نقل طالب لباقة FREE أو PLUS أو EXTRA أو PRO من لوحة التحكم (للإدارة بس، من غير دفع وهمي).",
+    request: z.object({
+      username: z.string().trim().min(1).max(60),
+      plan: z.enum(["FREE", "PLUS", "EXTRA", "PRO"]),
+    }),
+    response: z.object({ ok: z.boolean() }),
+    async handler(ctx, args) {
+      if (ctx.viewer?.isOwner !== true) throw new Error("القسم ده للإدارة بس.");
+      const db = ctx.db<typeof schema>();
+      const [st] = await db.select().from(schema.students)
+        .where(eq(schema.students.username, args.username.toLowerCase()));
+      if (!st) throw new Error("ما فيش طالب باسم المستخدم ده.");
+      await db.update(schema.students).set({ plan: args.plan })
+        .where(eq(schema.students.id, st.id));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
   gradeWritten: defineAction({
     description: "تصحيح إجابة مكتوبة تلقائيًا: صح أو نص ونص (جزئية) أو غلط، مع شرح الحل خطوة بخطوة.",
     request: z.object({ token: tokenArg, question: z.string().trim().min(1).max(3000),
@@ -3104,3 +3551,5 @@ export const Actions = {
     },
   }),
 } satisfies ActionsModule;
+
+/* منظومة MAARIFA AI — 2026-12-31 */

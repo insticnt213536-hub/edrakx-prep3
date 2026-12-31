@@ -4,6 +4,7 @@
      runCode على الخادم (للمسجلين)، والنتيجة والأخطاء كما رجعت بالضبط.
    - باقي اللغات: شرح وأمثلة ونسخ وتنزيل فقط، مع بيان صريح إن التشغيل
      محتاج بيئة اللغة الرسمية — من غير أي نتيجة وهمية. */
+import { storage } from "./storage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "./api";
@@ -45,7 +46,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
   const track = CODE_TRACKS.find((t) => t.key === trackKey) ?? CODE_TRACKS[0]!;
   const kind = runnableKind(track);
   const [code, setCode] = useState<string>(() =>
-    localStorage.getItem(`edrakx-code-${initialTrackKey ?? "python"}`) ??
+    storage.getItem(`edrakx-code-${initialTrackKey ?? "python"}`) ??
     STARTERS[initialTrackKey ?? "python"] ??
     CODE_TRACKS.find((t) => t.key === (initialTrackKey ?? "python"))?.hello ?? "");
   const [stdin, setStdin] = useState("أحمد");
@@ -71,7 +72,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
     setTrackKey(key);
     const t = CODE_TRACKS.find((x) => x.key === key);
     setCode(codeOverride ??
-      localStorage.getItem(`edrakx-code-${key}`) ??
+      storage.getItem(`edrakx-code-${key}`) ??
       STARTERS[key] ?? t?.hello ?? "");
     setResult(null); setPreview(""); setError(""); setNotice("");
   };
@@ -125,7 +126,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
   const run = () => {
     setError(""); setNotice("");
     if (!code.trim()) { setError("اكتب كود الأول، أو اختر مثالًا من فوق."); return; }
-    localStorage.setItem(`edrakx-code-${track.key}`, code);
+    storage.setItem(`edrakx-code-${track.key}`, code);
     if (track.runnable === "html") {
       setPreview(code);
       setResult({

@@ -1,3 +1,4 @@
+import { storage } from "./storage";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { actionFields } from "./fields";
@@ -5,7 +6,7 @@ import type { Actions } from "../../server/src/actions";
 import { api, type ApiResponse } from "./api";
 
 const FIELDS = actionFields<typeof Actions>();
-import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp, MathText, WrittenGrade } from "./lib";
+import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp, MathText, WrittenGrade, AvatarImg } from "./lib";
 import { Icon } from "./icons";
 import { QuestionFigure, hasFigure } from "./Figures";
 
@@ -102,7 +103,7 @@ function ChallengeCard({ c, onOpen }: { c: Challenge; onOpen: (id: number) => vo
               {p ? (
                 <>
                   <p className="flex items-center justify-center gap-1.5 font-black">
-                    <Icon name={p.avatar} size={18} className="text-[var(--accent-strong)]" />
+                    <AvatarImg picture={p.picture} avatar={p.avatar} size={22} />
                     {p.displayName}{p.isMe ? " (انت)" : ""}
                   </p>
                   <p className="text-sm font-bold text-[var(--dim)]">
@@ -240,7 +241,7 @@ function CreateChallenge({ boot, onOpen }: { boot: Boot; onOpen: (id: number) =>
                   onClick={() => setPickedFriends((prev) =>
                     picked ? prev.filter((x) => x !== f.id) : [...prev, f.id])}
                   className={`flex h-11 items-center gap-1.5 rounded-xl px-3.5 font-black ${picked ? "btn-grad" : "chip"}`}>
-                  <Icon name={f.avatar} size={18} /> {f.displayName}
+                  <AvatarImg picture={f.picture} avatar={f.avatar} size={22} /> {f.displayName}
                   {picked && <Icon name="check" size={16} />}
                 </button>
               );
@@ -384,9 +385,9 @@ function ChallengeRoom({ id, onBack }: { id: number; onBack: () => void }) {
     if (!c || c.timeLimitMinutes <= 0 || me?.finished) return;
     if (startedRef.current === null) {
       const key = `ma3refa-challenge-start-${id}`;
-      const saved = Number(localStorage.getItem(key) ?? 0);
+      const saved = Number(storage.getItem(key) ?? 0);
       startedRef.current = saved > 0 ? saved : Date.now();
-      localStorage.setItem(key, String(startedRef.current));
+      storage.setItem(key, String(startedRef.current));
     }
     const tick = () => {
       const left = c.timeLimitMinutes * 60 - Math.floor((Date.now() - (startedRef.current ?? Date.now())) / 1000);
@@ -471,7 +472,7 @@ function ChallengeRoom({ id, onBack }: { id: number; onBack: () => void }) {
             <div key={i} className={`card p-4 text-center ${p && c.status === "done" && !c.draw && c.winnerNames[0] === p.displayName ? "border-2 !border-[var(--accent)]" : ""}`}>
               {p ? (
                 <>
-                  <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name={p.avatar} size={34} /></p>
+                  <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><AvatarImg picture={p.picture} avatar={p.avatar} size={44} /></p>
                   <p className="mt-1 font-black">{p.displayName}{p.isMe ? " (انت)" : ""}</p>
                   {p.finished ? (
                     <>
