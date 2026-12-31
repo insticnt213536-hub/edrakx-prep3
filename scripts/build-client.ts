@@ -13,6 +13,10 @@ await mkdir(assets, { recursive: true });
 const result = await Bun.build({
   entrypoints: [join(root, "client/src/main.tsx")],
   outdir: assets,
+  // الصور المستوردة (خرائط الدراسات وغيرها) بتطلع في dist/assets،
+  // فلازم مرجعها في الـ JS يبدأ بـ /assets/ وإلا المتصفح يطلبها من
+  // جذر الموقع وترجع 404 (الخرائط المكسورة على الرابط).
+  publicPath: "/assets/",
   target: "browser",
   format: "esm",
   minify: true,

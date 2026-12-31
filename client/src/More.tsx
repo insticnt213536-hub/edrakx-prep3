@@ -550,8 +550,9 @@ export function Library() {
 function OfflineLibrary() {
   const [items, setItems] = useState<{ key: string; subjectName: string; lessonTitle: string; text: string }[]>(() => {
     const out: { key: string; subjectName: string; lessonTitle: string; text: string }[] = [];
-    for (const k of storage.keys()) {
-      if (!k.startsWith("edrakx-offline-")) continue;
+    for (let i = 0; i < storage.length; i++) {
+      const k = storage.key(i);
+      if (!k?.startsWith("edrakx-offline-")) continue;
       try {
         const v = JSON.parse(storage.getItem(k) ?? "{}") as
           { subjectName?: string; lessonTitle?: string; text?: string };
@@ -1119,13 +1120,12 @@ function AdminPasswordGate({ configured, lockedUntil, onUnlock }: {
 }) {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [setupCode, setSetupCode] = useState("");
   const [show, setShow] = useState(false);
   const [error, setError] = useState("");
   const submit = useMutation({
     mutationFn: async () => configured
       ? await api.adminUnlock({ password })
-      : await api.adminSetupPassword({ password, confirmPassword, setupCode }),
+      : await api.adminSetupPassword({ password, confirmPassword }),
     onSuccess: (session) => { setPassword(""); setConfirmPassword(""); onUnlock(session); },
     onError: (e) => setError(errMsg(e)),
   });
@@ -1138,9 +1138,6 @@ function AdminPasswordGate({ configured, lockedUntil, onUnlock }: {
         if (!password) { setError("اكتب باسورد الإدارة."); return; }
         if (!configured && password.length < 8) {
           setError("الباسورد لازم يكون ٨ حروف أو أرقام على الأقل."); return;
-        }
-        if (!configured && !setupCode.trim()) {
-          setError("اكتب كود إعداد الإدارة اللي اتحط في متغيرات Railway."); return;
         }
         if (!configured && password !== confirmPassword) {
           setError("الباسورد وتأكيده مش زي بعض."); return;
@@ -1191,18 +1188,6 @@ function AdminPasswordGate({ configured, lockedUntil, onUnlock }: {
             </button>
           </div>
         </div>
-        {!configured && (
-          <div>
-            <label className="text-sm font-bold" htmlFor="admin-setup-code">كود إعداد الإدارة</label>
-            <input id="admin-setup-code" type="text" value={setupCode}
-              onChange={(e) => setSetupCode(e.target.value)}
-              autoComplete="off" dir="ltr" className="mt-1 text-left"
-              placeholder="ADMIN_SETUP_CODE" />
-            <p className="mt-1 text-xs leading-6 text-[var(--dim)]">
-              الكود السري اللي صاحب المنصة حطه في متغيرات Railway، عشان محدش غيره يعمل باسورد اللوحة أول مرة.
-            </p>
-          </div>
-        )}
         {!configured && (
           <div>
             <label className="text-sm font-bold" htmlFor="admin-confirm-password">تأكيد الباسورد</label>

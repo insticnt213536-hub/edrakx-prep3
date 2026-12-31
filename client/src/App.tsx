@@ -1,5 +1,5 @@
 import { storage } from "./storage";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { setFailureNoticeText } from "./api";
 import { actionFields } from "./fields";
@@ -30,6 +30,7 @@ import { AcademyHome, CodeHome } from "./Academy";
 import { Achievements, FocusMode, Notifications, RevisionCenter, SettingsPage } from "./Extra";
 import scienceLab from "./assets/science-lab.webp";
 import arabicCalligraphy from "./assets/arabic-calligraphy.webp";
+import heroStudent from "./assets/hero-student.webp";
 
 type Boot = ApiResponse<typeof api, "getBootstrap">;
 
@@ -59,14 +60,73 @@ const MOBILE_NAV: { route: Route; label: string; en: string; icon: string }[] = 
   { route: { tab: "academy" }, label: "الأكاديمية", en: "Academy", icon: "academy" },
   { route: { tab: "more" }, label: "حسابي", en: "Account", icon: "user" },
 ];
-const DESKTOP_NAV = NAV.filter((n) =>
-  ["home", "models", "curriculum", "ai", "exams", "academy", "code", "challenge", "ecosystem", "more"].includes(n.tab));
+/* الشريط الجانبي: عائم ثابت على الشاشات الكبيرة، ومنزلق من الجنب على
+   التليفون بزرار «القائمة» في الهيدر. كل قسم هنا بيودّي لصفحته الحقيقية،
+   والقسم الحالي بيبان مميّز بالبرتقالي. لوحة الإدارة للمالك بس. */
+type SidebarItem = {
+  label: string; icon: string; route: Route;
+  active: (r: Route) => boolean; ownerOnly?: boolean; ltr?: boolean;
+};
+const SIDEBAR: SidebarItem[] = [
+  { label: "الرئيسية", icon: "home", route: { tab: "home" }, active: (r) => r.tab === "home" },
+  { label: "المدرس الشخصي", icon: "teacher", route: { tab: "ai" }, active: (r) => r.tab === "ai" },
+  { label: "النماذج", icon: "models", route: { tab: "models" }, active: (r) => r.tab === "models" },
+  { label: "كتب التقييمات", icon: "book", route: { tab: "more", section: "assessments" },
+    active: (r) => r.tab === "more" && r.section === "assessments" },
+  { label: "الأكاديمية", icon: "academy", route: { tab: "academy" }, active: (r) => r.tab === "academy" },
+  { label: "البرمجة", icon: "code", route: { tab: "code" }, active: (r) => r.tab === "code" },
+  { label: "عالم المعرفة", icon: "globe", route: { tab: "ecosystem", section: "universe" },
+    active: (r) => r.tab === "ecosystem" && r.section === "universe" },
+  { label: "مختبر الابتكار", icon: "lightbulb", route: { tab: "ecosystem", section: "lab" },
+    active: (r) => r.tab === "ecosystem" && r.section === "lab" },
+  { label: "الأبطال", icon: "trophy", route: { tab: "ecosystem", section: "champions" },
+    active: (r) => r.tab === "ecosystem" && r.section === "champions" },
+  { label: "المجتمع", icon: "users", route: { tab: "ecosystem", section: "community" },
+    active: (r) => r.tab === "ecosystem" && r.section === "community" },
+  { label: "المكتبة", icon: "library", route: { tab: "more", section: "library" },
+    active: (r) => r.tab === "more" && r.section === "library" },
+  { label: "مساحة العمل", icon: "layers", route: { tab: "ecosystem", section: "workspace" },
+    active: (r) => r.tab === "ecosystem" && r.section === "workspace" },
+  { label: "Developer", icon: "terminal", route: { tab: "more", section: "developer" }, ltr: true,
+    active: (r) => r.tab === "more" && r.section === "developer" },
+  { label: "الإعدادات", icon: "settings", route: { tab: "more", section: "settings" },
+    active: (r) => r.tab === "more" && r.section === "settings" },
+  { label: "لوحة الإدارة", icon: "admin", route: { tab: "more", section: "admin" }, ownerOnly: true,
+    active: (r) => r.tab === "more" && r.section === "admin" },
+];
 
 export function App() {
   const [token, setTokenState] = useState<string | null>(() => readStoredToken());
   const [route, setRoute] = useState<Route>({ tab: "home" });
   const [authOpen, setAuthOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  /* الشريط الجانبي: على التليفون منزلق بيتفتح بزرار «القائمة»، وعلى
+     الشاشات الكبيرة ثابت عائم وبيتطوي لأيقونات بس واختيارك بيتحفظ. */
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try { return storage.getItem("ma3refa-sidebar") === "collapsed"; }
+    catch { return false; }
+  });
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((v) => {
+      try { storage.setItem("ma3refa-sidebar", v ? "expanded" : "collapsed"); }
+      catch { /* التخزين مش متاح — الطي يفضل شغال في الجلسة دي */ }
+      return !v;
+    });
+  };
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSidebarOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [sidebarOpen]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -126,7 +186,11 @@ export function App() {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const nav = (r: Route) => { setRoute(r); window.scrollTo({ top: 0 }); };
+  const nav = (r: Route) => {
+    setSidebarOpen(false);
+    setRoute(r);
+    window.scrollTo({ top: 0 });
+  };
   const requireAuth = (next?: Route) => {
     if (token) return true;
     setPendingRoute(next ?? null);
@@ -153,25 +217,26 @@ export function App() {
     <Ctx.Provider value={{ theme, setTheme, token, setToken, nav, route, requireAuth, term, setTerm }}>
       <div className="min-h-screen overflow-x-clip bg-[var(--bg)] text-[var(--text)]">
         <header className="app-bar sticky top-0 z-20 pt-safe shadow-[0_10px_30px_-18px_var(--glow-navy)]">
-          <div className="mx-auto flex max-w-[1440px] items-center gap-1.5 px-2 py-2.5 sm:gap-2 sm:px-3">
+          <div className="mx-auto flex max-w-[1440px] items-center gap-1 px-1.5 py-2.5 sm:gap-2 sm:px-3">
+            {/* زرار القائمة: بيفتح الشريط الجانبي المنزلق على التليفون والتابلت */}
+            <button type="button"
+              className="btn-grad flex h-11 w-[52px] shrink-0 flex-col items-center justify-center gap-0 rounded-2xl leading-none lg:hidden"
+              aria-label="فتح الشريط الجانبي — القائمة"
+              aria-expanded={sidebarOpen}
+              aria-controls="ma3refa-sidebar-drawer"
+              onClick={() => setSidebarOpen(true)}>
+              <Icon name="menu" size={21} />
+              <span className="mt-0.5 text-[10.5px] font-black">القائمة</span>
+            </button>
             <button type="button" className="flex shrink-0 items-center gap-2 text-start"
               aria-label="مَعْرِفَة | MA3REFA — الرئيسية" onClick={() => nav({ tab: "home" })}>
-              <span className="btn-grad relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl text-lg font-black sm:h-10 sm:w-10 sm:text-xl" aria-hidden>م<span className="absolute -top-1 start-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-[var(--amber)] ring-2 ring-[var(--header-bg)]" /></span>
+              <span className="btn-grad relative flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl shadow-[var(--shadow-accent)] sm:h-10 sm:w-10" aria-hidden><Icon name="star" size={21} /><span className="absolute -top-1 start-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-[var(--amber)] ring-2 ring-[var(--header-bg)]" /></span>
               <span className="leading-tight">
                 <span className="block whitespace-nowrap text-sm font-black sm:text-base">مَعْرِفَة <span className="hidden text-[var(--accent-strong)] min-[400px]:inline" dir="ltr">| MA3REFA</span></span>
                 <span className="hidden text-[10px] font-bold tracking-wide text-[var(--dim)] min-[420px]:block" dir="ltr">LEARN SMARTER. ACHIEVE MORE.</span>
               </span>
             </button>
-            <nav className="ms-auto hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto lg:flex" aria-label="التنقل الرئيسي">
-              {DESKTOP_NAV.map((n) => (
-                <button key={n.tab} type="button" aria-current={route.tab === n.tab ? "page" : undefined}
-                  onClick={() => nav({ tab: n.tab } as Route)}
-                  className="nav-link flex shrink-0 items-center gap-1 rounded-full px-2.5 py-2 text-[13px] font-bold">
-                  <Icon name={n.icon} size={17} /> {lang === "en" ? n.en : n.label}
-                </button>
-              ))}
-            </nav>
-            <div className="ms-auto flex items-center gap-1.5 sm:gap-2 lg:ms-0">
+            <div className="ms-auto flex items-center gap-1 sm:gap-2">
               <button type="button" className="bar-chip flex h-9 w-9 shrink-0 items-center justify-center sm:h-10 sm:w-10"
                 aria-label="بحث شامل في المنصة (Ctrl+K)"
                 title="بحث شامل — Ctrl+K"
@@ -192,7 +257,7 @@ export function App() {
                 <span className="text-[var(--accent-strong)]" aria-hidden>
                   <Icon name={theme === "dark" ? "sun" : "moon"} size={19} />
                 </span>
-                <span>{theme === "dark" ? "نهاري" : "ليلي"}</span>
+                <span className="hidden sm:inline">{theme === "dark" ? "نهاري" : "ليلي"}</span>
               </button>
               {boot.data?.student ? (
                 <button type="button" className="bar-chip flex items-center gap-2 px-3 py-2 text-sm font-black"
@@ -204,18 +269,68 @@ export function App() {
                     <span className="text-[var(--accent-strong)]" aria-hidden><Icon name={boot.data.student.avatar} size={20} /></span>
                   )}
                   <span className="hidden sm:inline">{boot.data.student.displayName}</span>
-                  <span className="flex items-center gap-1 text-[var(--orange-300)]"><Icon name="star" size={16} /> {arNum(boot.data.student.xp)}</span>
+                  <span className="hidden items-center gap-1 text-[var(--orange-300)] min-[430px]:flex"><Icon name="star" size={16} /> {arNum(boot.data.student.xp)}</span>
                 </button>
               ) : (
-                <button type="button" className="btn-grad shrink-0 whitespace-nowrap rounded-full px-2.5 py-2 text-xs font-black sm:px-4 sm:text-sm"
+                <button type="button" className="btn-grad shrink-0 whitespace-nowrap rounded-full px-3 py-2 text-xs font-black sm:px-4 sm:text-sm"
+                  aria-label="دخول / حساب جديد"
                   onClick={() => setAuthOpen(true)}>
-                  دخول / حساب جديد
+                  <span className="sm:hidden">دخول</span>
+                  <span className="hidden sm:inline">دخول / حساب جديد</span>
                 </button>
               )}
             </div>
           </div>
         </header>
 
+        {/* الشريط الجانبي العائم الثابت على الشاشات الكبيرة */}
+        <aside aria-label="الشريط الجانبي"
+          className={`sidebar-panel sidebar-desktop fixed bottom-4 start-3 z-30 hidden flex-col rounded-[26px] p-2.5 lg:flex ${sidebarCollapsed ? "sidebar-collapsed w-[84px]" : "w-[252px]"}`}>
+          <SidebarContent
+            route={route}
+            isOwner={boot.data?.isOwner === true}
+            collapsed={sidebarCollapsed}
+            theme={theme}
+            onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onNav={nav}
+            headerAction={(
+              <button type="button" className="chip flex h-9 w-9 shrink-0 items-center justify-center"
+                aria-label={sidebarCollapsed ? "توسيع الشريط الجانبي" : "طي الشريط الجانبي"}
+                aria-expanded={!sidebarCollapsed}
+                title={sidebarCollapsed ? "توسيع الشريط الجانبي" : "طي الشريط الجانبي"}
+                onClick={toggleSidebarCollapsed}>
+                <Icon name={sidebarCollapsed ? "expand" : "collapse"} size={19} />
+              </button>
+            )} />
+        </aside>
+
+        {/* الشريط الجانبي المنزلق على التليفون والتابلت */}
+        <div className={`fixed inset-0 z-40 lg:hidden ${sidebarOpen ? "" : "pointer-events-none"}`}
+          aria-hidden={!sidebarOpen}>
+          <button type="button" tabIndex={sidebarOpen ? 0 : -1}
+            className={`sidebar-overlay modal-overlay absolute inset-0 h-full w-full ${sidebarOpen ? "" : "sidebar-overlay-closed"}`}
+            aria-label="قفل الشريط الجانبي"
+            onClick={() => setSidebarOpen(false)} />
+          <aside id="ma3refa-sidebar-drawer" role="dialog" aria-modal="true" aria-label="الشريط الجانبي"
+            className={`sidebar-panel sidebar-drawer absolute inset-y-0 start-0 flex w-[min(84vw,320px)] flex-col rounded-e-[26px] p-3 pt-safe ${sidebarOpen ? "" : "sidebar-drawer-closed"}`}>
+            <SidebarContent
+              route={route}
+              isOwner={boot.data?.isOwner === true}
+              collapsed={false}
+              theme={theme}
+              onToggleTheme={() => setTheme(theme === "dark" ? "light" : "dark")}
+              onNav={nav}
+              headerAction={(
+                <button type="button" className="chip flex h-10 w-10 shrink-0 items-center justify-center"
+                  aria-label="قفل الشريط الجانبي"
+                  onClick={() => setSidebarOpen(false)}>
+                  <Icon name="x" size={20} />
+                </button>
+              )} />
+          </aside>
+        </div>
+
+        <div className={`transition-[padding] duration-200 ${sidebarCollapsed ? "lg:ps-[108px]" : "lg:ps-[276px]"}`}>
         <main className="mx-auto w-full max-w-6xl px-3 pb-32 pt-3 sm:px-4 sm:pt-4 lg:pb-12">
           {boot.isPending ? <Spinner label="بنجهّز منصتك…" />
             : boot.error || !boot.data ? (
@@ -223,9 +338,13 @@ export function App() {
                 action={<button type="button" className="btn-grad rounded-xl px-5 py-2.5 font-black"
                   onClick={() => boot.refetch()}>جرّب تاني</button>} />
             ) : (
-              <Page boot={boot.data} route={route} onSettings={(v) => { setFontScale(v.fontScale); setLang(v.lang); }} />
+              <div key={`${route.tab}-${(route as { section?: string }).section ?? ""}`}
+                className="page-enter">
+                <Page boot={boot.data} route={route} onSettings={(v) => { setFontScale(v.fontScale); setLang(v.lang); }} />
+              </div>
             )}
         </main>
+        </div>
 
         <nav className="bottom-bar fixed inset-x-3 bottom-safe-offset-3 z-20 lg:hidden"
           aria-label="التنقل السفلي">
@@ -263,6 +382,67 @@ export function App() {
         )}
       </div>
     </Ctx.Provider>
+  );
+}
+
+/* محتوى الشريط الجانبي نفسه — بيتركّب مرتين: ثابت عائم على الشاشات
+   الكبيرة (قابل للطي لأيقونات) ومنزلق على التليفون. */
+function SidebarContent({ route, isOwner, collapsed, theme, onToggleTheme, onNav, headerAction }: {
+  route: Route;
+  isOwner: boolean;
+  collapsed: boolean;
+  theme: "light" | "dark";
+  onToggleTheme: () => void;
+  onNav: (r: Route) => void;
+  headerAction: ReactNode;
+}) {
+  const items = SIDEBAR.filter((i) => !i.ownerOnly || isOwner);
+  return (
+    <>
+      <div className={`flex items-center gap-2 px-1.5 pb-2.5 pt-1 ${collapsed ? "flex-col" : ""}`}>
+        <span className="btn-grad flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl shadow-[var(--shadow-accent)]" aria-hidden><Icon name="star" size={22} /></span>
+        {!collapsed && (
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block whitespace-nowrap text-[15px] font-black">مَعْرِفَة <span className="text-[var(--accent-strong)]" dir="ltr">| MA3REFA</span></span>
+          </span>
+        )}
+        {headerAction}
+      </div>
+      <nav className="min-h-0 flex-1 overflow-y-auto pe-0.5" aria-label="أقسام المنصة">
+        <ul className="flex flex-col gap-1">
+          {items.map((item) => {
+            const active = item.active(route);
+            return (
+              <li key={item.label}>
+                <button type="button" className="sidebar-item"
+                  aria-current={active ? "page" : undefined}
+                  aria-label={item.label}
+                  title={collapsed ? item.label : undefined}
+                  onClick={() => onNav(item.route)}>
+                  <span className="sidebar-item-icon" aria-hidden><Icon name={item.icon} size={20} /></span>
+                  {!collapsed && (
+                    <span className="min-w-0 flex-1 truncate" dir={item.ltr ? "ltr" : undefined}
+                      style={item.ltr ? { textAlign: "start" } : undefined}>{item.label}</span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <div className="border-t border-[var(--border)] px-1.5 pt-2.5">
+        <button type="button" className="sidebar-item"
+          aria-label={theme === "dark" ? "التبديل إلى الوضع النهاري" : "التبديل إلى الوضع الليلي"}
+          aria-pressed={theme === "dark"}
+          title={collapsed ? (theme === "dark" ? "الوضع النهاري" : "الوضع الليلي") : undefined}
+          onClick={onToggleTheme}>
+          <span className="sidebar-item-icon" aria-hidden>
+            <Icon name={theme === "dark" ? "sun" : "moon"} size={20} />
+          </span>
+          {!collapsed && <span className="min-w-0 flex-1 truncate">{theme === "dark" ? "الوضع النهاري" : "الوضع الليلي"}</span>}
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -490,101 +670,6 @@ function MoreMenu({ boot, section, onSettings }: { boot: Boot; section?: string;
   );
 }
 
-/* كتاب مَعْرِفَة ثلاثي الأبعاد بيلف ٣٦٠° لوحده مكان صورة الهيرو،
-   واسحبه يمين وشمال تلفّه بإيدك — وبيكمّل لف لوحده بعد ما تسيبه. */
-function RotatingBook() {
-  const bookRef = useRef<HTMLDivElement>(null);
-  const spin = useRef({ angle: -24, dragging: false, lastX: 0 });
-
-  useEffect(() => {
-    let raf = 0;
-    let last = performance.now();
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const tick = (now: number) => {
-      const dt = Math.min(64, now - last);
-      last = now;
-      if (!spin.current.dragging && !reduced) spin.current.angle += dt * 0.036;
-      if (bookRef.current) {
-        bookRef.current.style.transform =
-          `rotateX(-8deg) rotateY(${spin.current.angle}deg)`;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  return (
-    <div
-      role="img"
-      tabIndex={0}
-      aria-label="كتاب مَعْرِفَة بيلف ٣٦٠ درجة — اسحبه يمين وشمال عشان تلفّه بنفسك"
-      className="book-scene absolute inset-y-0 left-0 flex w-[44%] cursor-grab items-center justify-center outline-none active:cursor-grabbing sm:w-[42%]"
-      style={{ touchAction: "pan-y" }}
-      onPointerDown={(e) => {
-        spin.current.dragging = true;
-        spin.current.lastX = e.clientX;
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        if (!spin.current.dragging) return;
-        spin.current.angle += (e.clientX - spin.current.lastX) * 0.55;
-        spin.current.lastX = e.clientX;
-      }}
-      onPointerUp={() => { spin.current.dragging = false; }}
-      onPointerCancel={() => { spin.current.dragging = false; }}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowLeft") spin.current.angle -= 30;
-        if (e.key === "ArrowRight") spin.current.angle += 30;
-      }}
-    >
-      <span aria-hidden className="book-sparkle" style={{ top: "14%", insetInlineStart: "12%" }}>
-        <Icon name="star" size={16} />
-      </span>
-      <span aria-hidden className="book-sparkle" style={{ top: "24%", insetInlineEnd: "8%", animationDelay: "0.7s" }}>
-        <Icon name="star" size={12} />
-      </span>
-      <span aria-hidden className="book-sparkle" style={{ bottom: "20%", insetInlineStart: "6%", animationDelay: "1.3s" }}>
-        <Icon name="star" size={13} />
-      </span>
-      <span aria-hidden className="book-shadow" />
-      <div className="book-float" aria-hidden>
-        <div ref={bookRef} className="book3d">
-          {/* الغلاف الأمامي */}
-          <div className="book-face book-front">
-            <span className="book-cover-circle" />
-            <span className="book-cover-frame">
-              <span className="book-cover-badge">ثالثة إعدادي</span>
-              <span className="book-cover-icon"><Icon name="curriculum" size={30} /></span>
-              <span className="book-cover-title">مَعْرِفَة</span>
-              <span className="book-cover-rule" />
-              <span className="book-cover-sub">النماذج الرسمية</span>
-              <span className="book-cover-count">١٨٥ نموذجًا • ٣٧٣٨ سؤال</span>
-            </span>
-          </div>
-          {/* الغلاف الخلفي */}
-          <div className="book-face book-back">
-            <span className="book-cover-circle" />
-            <span className="book-cover-frame">
-              <span className="book-cover-icon"><Icon name="star" size={26} /></span>
-              <span className="book-back-line">افهم</span>
-              <span className="book-back-line">اتدرّب</span>
-              <span className="book-back-line">اختبر</span>
-              <span className="book-back-line">اتفوّق</span>
-              <span className="book-cover-count">MA3REFA</span>
-            </span>
-          </div>
-          {/* الكعب والصفحات والأطراف */}
-          <div className="book-face book-spine"><span>مَعْرِفَة</span></div>
-          <div className="book-face book-pages" />
-          <div className="book-face book-top" />
-          <div className="book-face book-bottom" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Home({ boot }: { boot: Boot }) {
   const { nav, token, requireAuth } = useApp();
   const queryClient = useQueryClient();
@@ -651,32 +736,53 @@ function Home({ boot }: { boot: Boot }) {
         <Icon name="chevron" size={20} className="shrink-0 text-[var(--accent-strong)]" />
       </button>
 
-      {/* هيرو النماذج الاسترشادية — الكتاب 360° في نفس مكانه على الشمال */}
-      <section aria-label="النماذج الاسترشادية الرسمية"
+      {/* هيرو صورة عبدالعزيز (2026-12-31): طالب ونجمة برتقالية متوهجة
+          على كحلي غامق، وشعار Maarefa معرفة، وحدود برتقالية مضيئة.
+          الأرقام اللي تحت العنوان حقيقية من بيانات المنصة بس. */}
+      <section aria-label="رحلتك نحو المعرفة تبدأ من هنا"
         className="hero-grad relative mt-4 overflow-hidden !rounded-[1.75rem]">
+        <img src={heroStudent} alt="طالب يحمل كتاب مَعْرِفَة أمام نجمة برتقالية متوهجة"
+          className="absolute inset-0 h-full w-full object-cover object-[22%_center]" />
         <span aria-hidden className="absolute inset-0"
-          style={{ background: "radial-gradient(300px 220px at 18% 55%, rgba(249,115,22,0.28), transparent 70%)" }} />
-        <RotatingBook />
-        <div className="pointer-events-none relative flex min-h-[218px] flex-col justify-center px-4 py-5 sm:min-h-[270px] sm:px-8 sm:py-6">
-          <div className="max-w-[63%] sm:max-w-[56%]">
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--orange-400)]/50 bg-[var(--accent)]/20 px-3 py-1 text-[11px] font-black text-[var(--orange-200)] sm:text-xs">
-              <Icon name="sparkles" size={14} /> مراجعات نهائية ٢٠٢٦/٢٠٢٧
-            </span>
-            <h2 className="mt-2 text-[1.65rem] font-black leading-[1.3] sm:text-5xl sm:leading-[1.25]">
-              النماذج
-              <span className="block text-[var(--accent)]">الاسترشادية</span>
-            </h2>
-            <p className="mt-1.5 text-[13px] font-semibold leading-6 text-[var(--navy-100)] sm:text-base sm:leading-7">
-              امتحانات محلولة لامتحانات الصف الثالث الإعدادي
-            </p>
-            <button type="button" aria-label="ابدأ الآن — النماذج الاسترشادية الرسمية"
-              onClick={() => nav({ tab: "models" })}
-              className="btn-grad pointer-events-auto mt-3.5 flex items-center gap-2 rounded-full px-5 py-2.5 font-black shadow-lg transition hover:-translate-y-0.5 sm:px-7 sm:py-3">
-              ابدأ الآن
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[var(--orange-700)]" aria-hidden>
-                <Icon name="chevron" size={15} />
+          style={{ background: "linear-gradient(to left, rgba(5,13,43,0.92) 30%, rgba(5,13,43,0.55) 58%, rgba(5,13,43,0.05) 82%)" }} />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-1"
+          style={{ background: "linear-gradient(to left, transparent, #f97316, #ffb020, transparent)" }} />
+        <div className="relative flex min-h-[252px] flex-col justify-center px-4 py-5 sm:min-h-[320px] sm:px-8 sm:py-7">
+          <div className="max-w-[72%] sm:max-w-[58%]">
+            <span className="flex items-center gap-2" aria-label="Maarefa معرفة — معرفة بلا حدود">
+              <span className="btn-grad flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl shadow-lg" aria-hidden>
+                <Icon name="star" size={22} />
               </span>
-            </button>
+              <span className="leading-tight">
+                <span className="block text-lg font-black" dir="ltr" style={{ textAlign: "start" }}>Maarefa</span>
+                <span className="block text-[11px] font-black text-[var(--orange-300)]">معرفة بلا حدود</span>
+              </span>
+            </span>
+            <h2 className="mt-3 text-[1.7rem] font-black leading-[1.35] sm:text-5xl sm:leading-[1.3]">
+              رحلتك نحو المعرفة
+              <span className="block text-[var(--orange-400)]">تبدأ من هنا</span>
+            </h2>
+            <p className="mt-1.5 text-[13px] font-bold leading-6 text-[var(--navy-100)] sm:text-base">
+              تعلّم • اكتشف • تطوّر • تفوّق
+              <span className="block text-[12px] font-semibold text-[var(--navy-200)] sm:text-sm">
+                {arNum(boot.totals.models)} نموذجًا رسميًا و{arNum(boot.totals.questions)} سؤال بالحلول لثالثة إعدادي
+              </span>
+            </p>
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
+              <button type="button" aria-label="ابدأ الآن — النماذج الاسترشادية الرسمية"
+                onClick={() => nav({ tab: "models" })}
+                className="btn-grad flex items-center gap-2 rounded-full px-5 py-2.5 font-black shadow-lg transition hover:-translate-y-0.5 sm:px-7 sm:py-3">
+                ابدأ الآن
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[var(--orange-700)]" aria-hidden>
+                  <Icon name="chevron" size={15} />
+                </span>
+              </button>
+              <button type="button" aria-label="اسأل المساعد الذكي"
+                onClick={() => nav({ tab: "ai" })}
+                className="on-navy-chip flex items-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-black backdrop-blur transition hover:-translate-y-0.5">
+                <Icon name="bot" size={18} className="text-[var(--orange-300)]" /> المساعد الذكي
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -708,6 +814,132 @@ function Home({ boot }: { boot: Boot }) {
           </span>
         </button>
       </div>
+
+      {/* لوحة Bento زي صورة التصميم: تقدم تعلم حقيقي، مساعد ذكي بروبوت،
+          مجتمع معرفة، جوائز، ملف شخصي، إعدادات وإشعارات وإجراءات سريعة.
+          كل رقم هنا من حساب الطالب الفعلي أو بيانات المنصة الحقيقية. */}
+      <section aria-label="لوحة متابعتك" className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="card col-span-2 !rounded-[1.5rem] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-1.5 font-black">
+              <Icon name="rocket" size={19} className="text-[var(--accent-strong)]" /> رحلة التعلم
+            </h2>
+            <span className="text-sm font-black text-[var(--accent-strong)]" dir="ltr">
+              {d?.lessonsTotal ? Math.round((d.lessonsDone / d.lessonsTotal) * 100) : 0}%
+            </span>
+          </div>
+          <div className="mt-2.5"><ProgressBar pct={d?.lessonsTotal ? (d.lessonsDone / d.lessonsTotal) * 100 : 0} /></div>
+          <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+            {([
+              ["flame", student ? arNum(student.streak) : "—", "يوم متتالي"],
+              ["star", student ? arNum(student.xp) : "—", "نقطة XP"],
+              ["models", d ? arNum(d.modelsSolved) : "—", "نموذج محلول"],
+              ["trophy", student ? arNum(student.level) : "—", "مستواك"],
+            ] as const).map(([icon, value, label]) => (
+              <span key={label} className="rounded-2xl bg-[var(--surface2)] px-1 py-2">
+                <Icon name={icon} size={17} className="mx-auto text-[var(--accent-strong)]" />
+                <span className="mt-0.5 block text-base font-black leading-5">{value}</span>
+                <span className="block text-[10px] font-bold leading-4 text-[var(--dim)]">{label}</span>
+              </span>
+            ))}
+          </div>
+          {!student && (
+            <button type="button" className="btn-grad mt-3 w-full rounded-full py-2.5 text-sm font-black"
+              aria-label="اعمل حساب مجاني عشان رحلة تعلمك تتحفظ"
+              onClick={() => requireAuth({ tab: "home" })}>
+              اعمل حساب مجاني وخلي تقدمك يتحفظ
+            </button>
+          )}
+        </div>
+
+        <button type="button" aria-label="المساعد الذكي — اسأل واشرح وحل"
+          onClick={() => nav({ tab: "ai" })}
+          className="card relative overflow-hidden !rounded-[1.5rem] p-4 text-start transition hover:-translate-y-0.5">
+          <span aria-hidden className="absolute -end-6 -top-6 h-20 w-20 rounded-full bg-[var(--accent)] opacity-20 blur-xl" />
+          <span className="relative flex items-center gap-2.5">
+            <span className="ai-orb flex h-14 w-14 items-center justify-center text-white" aria-hidden>
+              <Icon name="bot" size={30} />
+            </span>
+            <span>
+              <span className="block font-black">المساعد الذكي</span>
+              <span className="block text-xs font-bold leading-5 text-[var(--dim)]">اسأل، اشرح، وحل أي مسألة خطوة بخطوة</span>
+            </span>
+          </span>
+          <span className="btn-grad mt-3 inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-black">
+            ابدأ المحادثة <Icon name="chevron" size={14} />
+          </span>
+        </button>
+
+        <button type="button" aria-label="مجتمع معرفة — أسئلة ومشاريع الطلاب"
+          onClick={() => nav({ tab: "ecosystem", section: "community" })}
+          className="card relative overflow-hidden !rounded-[1.5rem] p-4 text-start transition hover:-translate-y-0.5">
+          <span aria-hidden className="absolute -start-6 -top-6 h-20 w-20 rounded-full bg-[var(--accent)] opacity-20 blur-xl" />
+          <span className="relative flex items-center gap-2.5">
+            <span className="btn-grad flex h-14 w-14 shrink-0 items-center justify-center rounded-full" aria-hidden>
+              <Icon name="users" size={28} />
+            </span>
+            <span>
+              <span className="block font-black">مجتمع معرفة</span>
+              <span className="block text-xs font-bold leading-5 text-[var(--dim)]">أسئلة ومشاريع وتحديات مع زمايلك</span>
+            </span>
+          </span>
+          <span className="mt-3 inline-flex items-center gap-1 rounded-full bg-[var(--surface2)] px-3.5 py-1.5 text-xs font-black text-[var(--accent-strong)]">
+            ادخل المجتمع <Icon name="chevron" size={14} />
+          </span>
+        </button>
+
+        <button type="button" aria-label="الجوائز والإنجازات"
+          onClick={() => nav({ tab: "more", section: "achievements" })}
+          className="card !rounded-[1.5rem] p-4 text-start transition hover:-translate-y-0.5">
+          <span className="flex h-12 w-12 items-center justify-center rounded-full text-white shadow-[var(--shadow-accent)]"
+            style={{ background: "var(--flame-grad)" }} aria-hidden>
+            <Icon name="trophy" size={25} />
+          </span>
+          <span className="mt-2 block font-black">الجوائز والإنجازات</span>
+          <span className="block text-xs font-bold leading-5 text-[var(--dim)]">
+            {d ? `${arNum(d.badges.filter((b) => b.earned).length)} شارة من ${arNum(d.badges.length)}` : "شاراتك وتقريرك الأسبوعي"}
+          </span>
+        </button>
+
+        <button type="button" aria-label="ملفي الشخصي وجواز المعرفة"
+          onClick={() => nav({ tab: "more", section: "profile" })}
+          className="card !rounded-[1.5rem] p-4 text-start transition hover:-translate-y-0.5">
+          <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-[var(--surface2)] text-[var(--accent-strong)] ring-2 ring-[var(--accent)]" aria-hidden>
+            {student?.picture
+              ? <img src={student.picture} alt="" className="h-full w-full object-cover" referrerPolicy="no-referrer" />
+              : <Icon name={student?.avatar ?? "user"} size={24} />}
+          </span>
+          <span className="mt-2 block truncate font-black">{student ? student.displayName : "ملفي الشخصي"}</span>
+          <span className="block text-xs font-bold leading-5 text-[var(--dim)]">
+            {student ? `مستوى ${arNum(student.level)} • ${arNum(student.xp)} نقطة` : "بياناتك وجواز معرفتك"}
+          </span>
+        </button>
+
+        <div className="card col-span-2 !rounded-[1.5rem] p-4 lg:col-span-2">
+          <h2 className="flex items-center gap-1.5 font-black">
+            <Icon name="zap" size={19} className="text-[var(--accent-strong)]" /> إجراءات سريعة
+          </h2>
+          <div className="mt-3 grid grid-cols-4 gap-2">
+            {([
+              ["models", "النماذج", { tab: "models" } as Route],
+              ["code", "البرمجة", { tab: "code" } as Route],
+              ["focus", "التركيز", { tab: "focus" } as Route],
+              ["challenge", "التحدي", { tab: "challenge" } as Route],
+              ["bell", "الإشعارات", { tab: "more", section: "notifications" } as Route],
+              ["settings", "الإعدادات", { tab: "more", section: "settings" } as Route],
+              ["library", "المكتبة", { tab: "more", section: "library" } as Route],
+              ["academy", "الكورسات", { tab: "academy" } as Route],
+            ] as const).map(([icon, label, route]) => (
+              <button key={label} type="button" aria-label={`افتح ${label}`}
+                onClick={() => nav(route)}
+                className="flex flex-col items-center gap-1.5 rounded-2xl bg-[var(--surface2)] px-1 py-2.5 transition hover:-translate-y-0.5">
+                <Icon name={icon} size={21} className="text-[var(--accent-strong)]" />
+                <span className="text-[11px] font-black leading-tight">{label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* المواد الدراسية: دوائر نيون */}
       <div className="mb-3 mt-6 flex items-end justify-between gap-3">
