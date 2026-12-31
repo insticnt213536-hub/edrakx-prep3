@@ -227,7 +227,7 @@ export function CodePlayground({ initialTrackKey, onAskTutor }: {
 
   return (
     <div ref={rootRef} id="code-playground" className="card scroll-mt-24 p-4">
-      <h2 className="flex items-center gap-2 text-lg font-black">
+      <h2 className="grad-title flex items-center gap-2 text-lg font-black">
         <Icon name="terminal" size={22} className="text-[var(--accent-strong)]" />
         مكان تجربة الأكواد — اكتب وشغّل وشوف النتيجة
       </h2>

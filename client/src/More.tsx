@@ -17,6 +17,7 @@ import {
 import { ACADEMY, CODE_TRACKS } from "./catalog";
 import { AVATARS, Icon } from "./icons";
 import { KnowledgePassport } from "./Universe";
+import { ShareResultButton, StudentCard } from "./SectionArt";
 
 type Boot = ApiResponse<typeof api, "getBootstrap">;
 
@@ -1004,19 +1005,17 @@ export function Profile({ boot }: { boot: Boot }) {
   const nextLevelXp = Math.pow(student.level, 2) * 100;
   return (
     <div>
-      <div className="hero-grad rounded-3xl px-5 py-6 text-center">
-        {student.picture ? (
-          <img src={student.picture} alt={`صورة ${student.displayName} من حساب جوجل`}
-            className="mx-auto h-20 w-20 rounded-full object-cover ring-4 ring-[var(--accent)]" referrerPolicy="no-referrer" />
-        ) : (
-          <p className="flex justify-center" aria-hidden><Icon name={student.avatar} size={64} /></p>
-        )}
-        <h1 className="mt-2 text-2xl font-black">{student.displayName}</h1>
-        <p className="text-sm opacity-90">@{student.username} — ثالثة إعدادي {student.academicYear}</p>
-        {student.email && (
-          <p className="mt-1 text-sm font-bold opacity-90" dir="ltr">{student.email}</p>
-        )}
-        <div className="mx-auto mt-4 max-w-sm">
+      <h1 className="sr-only">ملفي الشخصي — {student.displayName}</h1>
+      <StudentCard student={student} />
+      {student.email && (
+        <p className="mt-2 text-center text-sm font-bold text-[var(--dim)]" dir="ltr">{student.email}</p>
+      )}
+      <div className="mt-3 flex justify-center">
+        <ShareResultButton student={student}
+          headline={`وصلت للمستوى ${arNum(student.level)} في مَعْرِفَة`} />
+      </div>
+      <div className="card mt-4 p-4">
+        <div className="mx-auto max-w-sm">
           <div className="flex justify-between text-xs font-bold">
             <span>مستوى {arNum(student.level)}</span>
             <span>{arNum(student.xp)} / {arNum(nextLevelXp)} XP</span>

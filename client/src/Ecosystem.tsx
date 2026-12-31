@@ -131,7 +131,7 @@ function Projects() {
         if (title.trim().length < 2) { setError("اكتب عنوان المشروع."); return; }
         setError(""); create.mutate();
       }}>
-        <h2 className="flex items-center gap-2 text-lg font-black">
+        <h2 className="grad-title flex items-center gap-2 text-lg font-black">
           <Icon name="rocket" size={22} className="text-[var(--accent-strong)]" /> اعرض مشروعك
         </h2>
         <label className="mt-3 block text-sm font-bold" htmlFor="proj-title">عنوان المشروع</label>
@@ -237,7 +237,7 @@ function Community() {
         if (title.trim().length < 3) { setError("اكتب عنوان السؤال."); return; }
         setError(""); create.mutate();
       }}>
-        <h2 className="flex items-center gap-2 text-lg font-black">
+        <h2 className="grad-title flex items-center gap-2 text-lg font-black">
           <Icon name="users" size={22} className="text-[var(--accent-strong)]" /> اسأل المجتمع
         </h2>
         <label className="mt-3 block text-sm font-bold" htmlFor="post-title">سؤالك</label>
@@ -347,7 +347,7 @@ export function Friends() {
         if (query.trim().length < 2) { setError("اكتب اسم صاحبك أو اسم المستخدم."); return; }
         setError(""); setNotice(""); search.mutate(query.trim());
       }}>
-        <h2 className="flex items-center gap-2 text-lg font-black">
+        <h2 className="grad-title flex items-center gap-2 text-lg font-black">
           <Icon name="search" size={22} className="text-[var(--accent-strong)]" /> دوّر على صديق وضيفه
         </h2>
         <div className="mt-3 flex gap-2">
@@ -557,7 +557,7 @@ function LearningPath() {
   return (
     <div className="mt-4">
       <div className="card p-5">
-        <h2 className="flex items-center gap-2 text-lg font-black">
+        <h2 className="grad-title flex items-center gap-2 text-lg font-black">
           <Icon name="target" size={22} className="text-[var(--accent-strong)]" /> اختر هدفك وهنبني لك مسار
         </h2>
         <div className="mt-3 grid gap-2 sm:grid-cols-2" role="group" aria-label="هدف التعلم">
@@ -638,7 +638,7 @@ function Creator() {
         if (body.trim().length < 50) { setError("اكتب شرح الدرس في ٥٠ حرف على الأقل."); return; }
         setError(""); setNotice(""); submit.mutate();
       }}>
-        <h2 className="flex items-center gap-2 text-lg font-black">
+        <h2 className="grad-title flex items-center gap-2 text-lg font-black">
           <Icon name="pen" size={22} className="text-[var(--accent-strong)]" /> صانع الكورسات — انشر درسك
         </h2>
         <p className="mt-1 text-sm text-[var(--dim)]">

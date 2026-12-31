@@ -173,7 +173,7 @@ export function PersonalTeacher({ compact = false }: { compact?: boolean }) {
           <Icon name="teacher" size={27} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-black leading-7">مدرسك الشخصي</h2>
+          <h2 className="grad-title text-xl font-black leading-7">مدرسك الشخصي</h2>
           <p className="text-sm font-semibold leading-6 text-[var(--dim)]">
             اطلب شرح درس أو مسألة في أي مادة — كتابة أو بصوتك كأنك في حصة،
             وهيكمل معاك في نفس المحادثة (الترم {term === 1 ? "الأول" : "الثاني"}).

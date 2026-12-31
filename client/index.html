@@ -8,10 +8,11 @@
     <script>
       // التصميم ٣٠: طبّق المظهر المحفوظ قبل أول رسم عشان ما يحصلش وميض
       (function () {
-        var saved = null;
-        try { saved = localStorage.getItem("edrakx-theme"); } catch (e) {}
-        var theme = saved === "light" || saved === "dark" ? saved
-          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        var mode = null;
+        try { mode = localStorage.getItem("ma3refa-theme-mode"); } catch (e) {}
+        var hour = new Date().getHours();
+        var theme = mode === "light" || mode === "dark" ? mode
+          : (hour >= 6 && hour < 19 ? "light" : "dark");
         document.documentElement.dataset.theme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", theme === "dark" ? "#03081f" : "#050d2b");

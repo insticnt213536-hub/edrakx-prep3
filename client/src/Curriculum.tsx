@@ -1,5 +1,5 @@
 import { storage } from "./storage";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, SubTabs, useApp } from "./lib";
@@ -67,7 +67,8 @@ export function CurriculumHome() {
             const lessons = s.units.flatMap((u) => u.lessons);
             const done = lessons.filter((l) => l.done).length;
             return (
-              <button key={s.id} type="button" className="card p-4 text-start transition hover:-translate-y-0.5"
+              <button key={s.id} type="button" className="card subject-accent p-4 text-start transition hover:-translate-y-0.5"
+                style={{ "--subj": s.color } as CSSProperties}
                 aria-label={`منهج ${s.name}`}
                 onClick={() => nav({ tab: "curriculum", subject: s.id })}>
                 <div className="flex items-center gap-3">

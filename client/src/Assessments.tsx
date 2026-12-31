@@ -11,6 +11,7 @@ import type { Actions } from "../../server/src/actions";
 const FIELDS = actionFields<typeof Actions>();
 import { arNum, Empty, ErrorNote, errMsg, SectionTitle, Spinner, useApp } from "./lib";
 import { Icon } from "./icons";
+import { Celebrate } from "./SectionArt";
 
 type Boot = ApiResponse<typeof api, "getBootstrap">;
 type Book = ApiResponse<typeof api, "getAssessments">["books"][number];
@@ -48,7 +49,8 @@ function AssessQuestion({ q }: { q: Q }) {
   const color = result?.verdict === "correct" ? "var(--good)"
     : result?.verdict === "partial" ? "var(--warn-strong)" : "var(--bad)";
   return (
-    <article className="card p-4" aria-label={`سؤال تقييمات: ${q.lesson}`}>
+    <article className="card relative overflow-hidden p-4" aria-label={`سؤال تقييمات: ${q.lesson}`}>
+      {result?.verdict === "correct" && <Celebrate />}
       <p className="text-xs font-black text-[var(--accent-strong)]">{q.lesson}
         {q.solved && <span className="ms-2 text-[var(--good)]">— حلّيته صح قبل كده</span>}
       </p>

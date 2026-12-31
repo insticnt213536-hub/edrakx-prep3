@@ -68,7 +68,7 @@ export function ExamSchedule({ schedule }: { schedule: ExamDay[] }) {
             <Icon name="planner" size={26} />
           </span>
           <div>
-            <h2 className="text-xl font-black leading-8 sm:text-2xl">
+            <h2 className="grad-title text-xl font-black leading-8 sm:text-2xl">
               جدول امتحانات الصف الثالث الإعدادي
             </h2>
             <p className="text-sm font-bold text-[var(--orange-300)]">

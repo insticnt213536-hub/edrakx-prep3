@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ApiResponse } from "./api";
-import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, useApp, MathText, StepExplain, WrittenGrade } from "./lib";
+import { arNum, Empty, ErrorNote, errMsg, ProgressBar, SectionTitle, Spinner, subjectColor, useApp, MathText, StepExplain, WrittenGrade } from "./lib";
+import { Celebrate, ShareResultButton } from "./SectionArt";
 import { Icon } from "./icons";
 import { FIGURE_COUNT, SCIENCE_FIGURE_COUNT, QuestionFigure, hasFigure } from "./Figures";
 
@@ -63,7 +64,8 @@ export function ModelsHome({ boot }: { boot: Boot }) {
         {subjects.map((s) => (
           <button key={s.id} type="button"
             onClick={() => nav({ tab: "models", subject: s.id })}
-            className="card p-4 text-start transition hover:-translate-y-0.5"
+            className="card subject-accent p-4 text-start transition hover:-translate-y-0.5"
+            style={{ "--subj": s.color } as CSSProperties}
             aria-label={`نماذج ${s.name}`}>
             <div className="flex items-center gap-3">
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl"
@@ -130,7 +132,7 @@ export function ModelList({ boot, subjectId }: { boot: Boot; subjectId: string }
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {Array.from({ length: subject.models }, (_, i) => (
-          <div key={i} className="card p-4">
+          <div key={i} className="card subject-accent p-4" style={{ "--subj": subject.color } as CSSProperties}>
             <p className="text-lg font-black">النموذج {arNum(i + 1)}</p>
             {best.has(i)
               ? <p className="mt-1 flex items-center gap-1 text-xs font-bold text-[var(--good)]"><Icon name="check" size={14} /> أفضل نتيجة: {arNum(best.get(i) ?? 0)}٪</p>
@@ -161,6 +163,11 @@ export function ModelSolver({ subjectId, index, mode }: {
 }) {
   const { nav, token, requireAuth } = useApp();
   const queryClient = useQueryClient();
+  const boot = useQuery({
+    queryKey: ["bootstrap", token],
+    queryFn: () => api.getBootstrap({ token: token ?? undefined }),
+    enabled: !!token,
+  });
   const model = useQuery({
     queryKey: ["model", subjectId, index],
     queryFn: () => api.getModel({ subject: subjectId, index }),
@@ -281,7 +288,7 @@ export function ModelSolver({ subjectId, index, mode }: {
       <div className="sticky top-2 z-10 mt-4">
         <div className="card flex items-center gap-3 px-4 py-3 shadow-sm">
           <div className="flex-1">
-            <ProgressBar pct={questions.length ? (answeredCount / questions.length) * 100 : 0} />
+            <ProgressBar pct={questions.length ? (answeredCount / questions.length) * 100 : 0} color={subjectColor(subjectId)} />
           </div>
           <span className="text-sm font-black">{arNum(answeredCount)}/{arNum(questions.length)}</span>
         </div>
@@ -304,9 +311,16 @@ export function ModelSolver({ subjectId, index, mode }: {
       </p>
 
       {submitted && (
-        <div className="hero-grad mt-5 rounded-3xl px-5 py-6 text-center" role="status">
+        <div className="hero-grad relative mt-5 overflow-hidden rounded-3xl px-5 py-6 text-center" role="status">
+          {submitted.scorePct >= 50 && <Celebrate />}
           <p className="text-sm opacity-90">نتيجتك في النموذج {arNum(index + 1)} — {data.subjectName}</p>
           <p className="mt-1 text-5xl font-black">{arNum(submitted.scorePct)}٪</p>
+          {boot.data?.student && (
+            <div className="mt-3 flex justify-center">
+              <ShareResultButton student={boot.data.student}
+                headline={`جبت ${arNum(submitted.scorePct)}٪ في ${data.subjectName} — النموذج ${arNum(index + 1)}`} />
+            </div>
+          )}
           <p className="mt-2 font-bold">
             {arNum(submitted.correct)} صح من {arNum(submitted.total)} سؤال اتجاوب عليه
             {submitted.xpEarned > 0 && <> — وكسبت {arNum(submitted.xpEarned)} نقطة XP</>}
@@ -346,9 +360,12 @@ export function ModelSolver({ subjectId, index, mode }: {
           const a = answers[q.num] ?? { chosen: -1, selfGrade: "" as const, revealed: false, written: "", confirmed: false };
           const showFeedback = !!submitted || (mode === "practice" && a.confirmed);
           return (
-            <article key={i} className="card p-4" aria-label={`السؤال ${q.num}`}>
+            <article key={i} className="card subject-accent relative overflow-hidden p-4" aria-label={`السؤال ${q.num}`}
+              style={{ "--subj": subjectColor(subjectId) } as CSSProperties}>
+              {mode === "practice" && showFeedback && q.options && a.chosen === q.correct && <Celebrate />}
               <div className="flex items-start gap-2">
-                <span className="btn-grad flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-black text-white"
+                  style={{ background: subjectColor(subjectId) }}>
                   {q.num}
                 </span>
                 <p className="whitespace-pre-wrap font-bold leading-8"><MathText text={q.text} /></p>

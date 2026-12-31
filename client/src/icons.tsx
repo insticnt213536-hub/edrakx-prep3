@@ -10,7 +10,7 @@ import {
   ShieldCheck, Terminal, Database, Smartphone, Gamepad2, Cloud, GitBranch,
   WifiOff, Type, Trash2, Pause, RotateCcw, Volume2, Monitor, Server,
   ArrowLeft, ArrowRight, ArrowDown, ChevronLeft, ChevronsLeft, ChevronsRight,
-  Mail, MessageCircle, Heart,
+  Mail, MessageCircle, Heart, Share2,
   Atom, SlidersHorizontal, Hand, Mic, MicOff, VolumeX, SendHorizontal, Square,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +29,7 @@ const ICONS: Record<string, LucideIcon> = {
   sun: Sun,
   moon: Moon,
   star: Star,
+  share: Share2,
   alert: TriangleAlert,
   analytics: BarChart3,
   mistakes: NotebookPen,

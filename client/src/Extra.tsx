@@ -528,7 +528,7 @@ export function SettingsPage({ boot, onSettings }: {
   boot: Boot;
   onSettings: (s: { fontScale: number; lang: string }) => void;
 }) {
-  const { token, setToken, nav, theme, setTheme, setTerm } = useApp();
+  const { token, setToken, nav, themeMode, setThemeMode, setTerm } = useApp();
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -598,12 +598,12 @@ export function SettingsPage({ boot, onSettings }: {
 
       <SectionTitle><Icon name="moon" size={24} className="text-[var(--accent-strong)]" /> المظهر</SectionTitle>
       <div className="card p-4">
-        <p className="text-sm font-bold" id="theme-label">وضع المنصة — اختيارك بيتحفظ على جهازك تلقائيًا</p>
-        <div className="mt-2 flex gap-2" role="group" aria-labelledby="theme-label">
-          {([["light", "الوضع النهاري", "sun"], ["dark", "الوضع الليلي", "moon"]] as const).map(([v, label, icon]) => (
-            <button key={v} type="button" aria-pressed={theme === v}
-              onClick={() => setTheme(v)}
-              className={`flex items-center gap-2 rounded-full px-4 py-2 font-black ${theme === v ? "btn-grad" : "chip"}`}>
+        <p className="text-sm font-bold" id="theme-label">وضع المنصة — التلقائي بيبدّل حسب وقت اليوم، واختيارك اليدوي بيتحفظ وبيتقدم عليه</p>
+        <div className="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby="theme-label">
+          {([["auto", "تلقائي حسب الوقت", "sparkles"], ["light", "الوضع النهاري", "sun"], ["dark", "الوضع الليلي", "moon"]] as const).map(([v, label, icon]) => (
+            <button key={v} type="button" aria-pressed={themeMode === v}
+              onClick={() => setThemeMode(v)}
+              className={`flex items-center gap-2 rounded-full px-4 py-2 font-black ${themeMode === v ? "btn-grad" : "chip"}`}>
               <Icon name={icon} size={18} /> {label}
             </button>
           ))}

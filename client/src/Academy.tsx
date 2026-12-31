@@ -175,7 +175,7 @@ function CourseView({ course, boot, backLabel, onBack, tryTrackKey }: {
       {shownCert ? (
         <div className="card mt-5 border-2 !border-[var(--accent)] p-6 text-center">
           <p className="flex justify-center text-[var(--accent-strong)]" aria-hidden><Icon name="award" size={52} /></p>
-          <h2 className="mt-2 text-xl font-black">شهادة إتمام رقمية</h2>
+          <h2 className="grad-title mt-2 text-xl font-black">شهادة إتمام رقمية</h2>
           <p className="mt-1">{boot.student?.displayName} — {shownCert.courseTitle}</p>
           <p className="mt-1 text-sm text-[var(--dim)]" dir="ltr">{shownCert.code}</p>
           <button type="button" className="btn-grad mt-4 rounded-2xl px-5 py-3 font-black" onClick={downloadCert}>
@@ -276,7 +276,7 @@ function CodingTutor({ initialMessage }: { initialMessage?: string }) {
   });
   return (
     <div className="card scroll-mt-24 p-4" id="coding-tutor">
-      <h2 className="flex items-center gap-2 font-black"><Icon name="bot" size={20} className="text-[var(--accent-strong)]" /> AI Coding Tutor — مدرس البرمجة</h2>
+      <h2 className="grad-title flex items-center gap-2 font-black"><Icon name="bot" size={20} className="text-[var(--accent-strong)]" /> AI Coding Tutor — مدرس البرمجة</h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
         الصق كودك أو رسالة الخطأ، وهيشرح لك سطرًا بسطر ويقترح إصلاحًا وتمرينًا.
       </p>

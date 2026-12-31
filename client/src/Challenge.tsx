@@ -182,7 +182,7 @@ function CreateChallenge({ boot, onOpen }: { boot: Boot; onOpen: (id: number) =>
   });
   return (
     <div className="card mt-4 p-5">
-      <h2 className="flex items-center gap-2 text-lg font-black">
+      <h2 className="grad-title flex items-center gap-2 text-lg font-black">
         <Icon name="plus" size={22} className="text-[var(--accent-strong)]" /> تحدي جديد
       </h2>
       <p className="mt-1 text-sm text-[var(--dim)]">
@@ -292,7 +292,7 @@ function JoinChallenge({ onOpen }: { onOpen: (id: number) => void }) {
       if (!code.trim()) { setError("اكتب كود الدعوة اللي صاحبك بعتهولك."); return; }
       setError(""); join.mutate();
     }}>
-      <h2 className="flex items-center gap-2 text-lg font-black">
+      <h2 className="grad-title flex items-center gap-2 text-lg font-black">
         <Icon name="users" size={22} className="text-[var(--accent-strong)]" /> انضم لتحدي صاحبك
       </h2>
       <label className="mt-4 block text-sm font-bold" htmlFor="challenge-code">كود الدعوة</label>

@@ -20,6 +20,9 @@ export type Route =
 export interface AppCtx {
   theme: "light" | "dark";
   setTheme: (t: "light" | "dark") => void;
+  /* المظهر التلقائي حسب وقت اليوم، والاختيار اليدوي بيتحفظ وبيتقدم عليه */
+  themeMode: "auto" | "light" | "dark";
+  setThemeMode: (m: "auto" | "light" | "dark") => void;
   token: string | null;
   setToken: (t: string | null) => void;
   nav: (r: Route) => void;
@@ -30,6 +33,7 @@ export interface AppCtx {
 }
 export const Ctx = createContext<AppCtx>({
   theme: "light", setTheme: () => {},
+  themeMode: "auto", setThemeMode: () => {},
   token: null, setToken: () => {}, nav: () => {}, route: { tab: "home" },
   requireAuth: () => false,
   term: 1, setTerm: () => {},
@@ -80,7 +84,7 @@ export function ProgressBar({ pct, color = "var(--grad-accent)" }: { pct: number
 export function SectionTitle({ children, sub }: { children: ReactNode; sub?: string }) {
   return (
     <div className="mb-3 mt-7">
-      <h2 className="flex items-center gap-2 text-xl font-black">{children}</h2>
+      <h2 className="grad-title flex items-center gap-2 text-[1.35rem] font-black">{children}</h2>
       <span className="mt-1 block h-1 w-10 rounded-full bg-[var(--accent)]" aria-hidden />
       {sub && <p className="mt-0.5 text-sm text-[var(--dim)]">{sub}</p>}
     </div>
@@ -338,4 +342,11 @@ export function WrittenGrade({ question, modelAnswer, studentAnswer, subject, on
 export function AiOrb({ size = 44, state = "idle" }: { size?: number; state?: "idle" | "processing" }) {
   return <span className="ai-orb" data-state={state} aria-hidden
     style={{ width: size, height: size }} />;
+}
+
+/* لون كل مادة (الدفعة التانية): يبان في كروتها وأسئلتها ضمن هوية
+   الكحلي × البرتقالي، وقيمه في theme.css للنهاري والليلي. */
+export function subjectColor(id: string): string {
+  const known = ["arabic", "english", "math", "science", "social", "tech", "religion", "art"];
+  return known.includes(id) ? `var(--subj-${id})` : "var(--accent)";
 }
